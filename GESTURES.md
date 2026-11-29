@@ -30,7 +30,7 @@ finger-following (progress tracks the fingers 1:1, springs on release), and inte
   tunable), snaps to the nearest item on release; a flick advances one extra item. Order = visual reading order of the
   current level (L1: cards of the monitor under the pointer, then the other monitor; L2: AeroSpace tree order).
 - Selection changes never switch workspaces by themselves; only **tap**, **Return**, or **click** commits.
-- Closed state, **4F left/right** = `aerospace workspace next|prev --wrap-around` on the focused monitor —
+- Closed state, **4F left/right** = previous/next **non-empty** workspace on the focused monitor (wrapping; resolved from `list-workspaces --empty no`, then `workspace <name>`) —
   **opt-in** (`closed_horizontal = workspace` in config), off by default because macOS uses four-finger horizontal
   swipes for Spaces unless the user turns that off.
 

@@ -84,8 +84,45 @@ struct AeroSpaceClient {
         }
     }
 
+    /// The workspace a closed-state swipe should land on: the next/previous workspace on the focused monitor that has
+    /// windows (in AeroSpace's order), wrapping around. Empty workspaces are skipped; the focused one anchors the step.
+    static func adjacentWorkspace(ordered: [String], nonEmpty: Set<String>, focused: String, next: Bool) -> String? {
+        let candidates = ordered.filter { nonEmpty.contains($0) || $0 == focused }
+        guard candidates.count > 1, let index = candidates.firstIndex(of: focused) else { return nil }
+        let step = next ? 1 : candidates.count - 1
+        return candidates[(index + step) % candidates.count]
+    }
+
+    private static func resolveRelative(_ binary: URL, next: Bool) throws -> String? {
+        let all = try run(binary, ["list-workspaces", "--monitor", "focused", "--format",
+                                   "%{workspace}|%{workspace-is-focused}"])
+        let nonEmpty = try run(binary, ["list-workspaces", "--monitor", "focused", "--empty", "no"])
+        var ordered: [String] = []
+        var focused: String?
+        for line in String(decoding: all, as: UTF8.self).split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: "|", omittingEmptySubsequences: false)
+            guard let name = parts.first.map(String.init), !name.isEmpty else { continue }
+            ordered.append(name)
+            if parts.count > 1, parts[1].trimmingCharacters(in: .whitespaces) == "true" { focused = name }
+        }
+        guard let focused else { return nil }
+        let filled = Set(String(decoding: nonEmpty, as: UTF8.self).split(whereSeparator: \.isNewline).map(String.init))
+        return adjacentWorkspace(ordered: ordered, nonEmpty: filled, focused: focused, next: next)
+    }
+
     func perform(_ action: Action) async throws {
         try await onQueue {
+            if case .relativeWorkspace(let next) = action {
+                // Resolve against live state so empty workspaces are skipped; then a plain `workspace <name>`.
+                let binary = try Self.resolveBinary()
+                guard let target = try Self.resolveRelative(binary, next: next) else { return }
+                if dryRunActions {
+                    Self.logger.notice("Dry run: aerospace workspace -- \(target, privacy: .public)")
+                } else {
+                    _ = try Self.run(binary, Action.workspace(target).commands[0])
+                }
+                return
+            }
             if dryRunActions {
                 for command in action.commands {
                     let arguments = command.joined(separator: " ")

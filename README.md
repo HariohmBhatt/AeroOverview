@@ -79,7 +79,7 @@ the overview opens, except `menu_bar`, which takes effect when you restart the a
 | `commit_progress` | `0.35` | Fraction of vertical travel that completes the transition on release |
 | `fling_mm_per_second` | `180` | Speed that commits a quick swipe |
 | `scrub_mm` | `18` | Millimeters of horizontal travel per workspace or window |
-| `closed_horizontal` | `off` | Set to `workspace` to switch workspaces with horizontal swipes on the desktop |
+| `closed_horizontal` | `off` | Set to `workspace` so a four-finger swipe left/right on the desktop (overview closed) goes to the previous/next workspace on that monitor that has windows, wrapping around. Turn off macOS's own four-finger left/right swipe first. |
 | `design_switcher` | `off` | Set to `on` to show the design selector in the overlay |
 | `menu_bar` | `on` | Set to `off` to hide the menu bar icon |
 | `debug_latency` | `false` | Set to `true` to log gesture latency |
