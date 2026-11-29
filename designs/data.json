@@ -1,0 +1,39 @@
+{
+  "_note": "Sanitized snapshot of the user's real AeroSpace state (titles generalized). 'today' is real; 'busy' is a plausible heavier day to stress-test the design.",
+  "monitors": [
+    {"id": 1, "name": "External Display", "kind": "external 24in 4K, main", "points": [1920, 1080]},
+    {"id": 2, "name": "Built-in Retina Display", "kind": "MacBook Pro 14in, notch", "points": [1512, 982]}
+  ],
+  "workspaces": {
+    "monitor1": ["1","2","3","4","5","A","B","E","G","I","M","N","O","P","Q","R","S","T","U","W","X","Y","Z"],
+    "monitor2": ["6","7","8","9","C","D","F","V"],
+    "focused": "F",
+    "visible": {"monitor1": "3", "monitor2": "F"}
+  },
+  "today": [
+    {"ws": "1", "app": "Zen", "bundle": "app.zen-browser.zen", "title": "Account settings — Zen"},
+    {"ws": "2", "app": "iTerm2", "bundle": "com.googlecode.iterm2", "title": "MAC · ~"},
+    {"ws": "3", "app": "Google Chrome", "bundle": "com.google.Chrome", "title": "Research notes — Google Chrome"},
+    {"ws": "D", "app": "Claude", "bundle": "com.anthropic.claudefordesktop", "title": "Claude"},
+    {"ws": "F", "app": "T3 Code (Nightly)", "bundle": "t3code", "title": "AeroSpace Workspace Overview Tool"},
+    {"ws": "W", "app": "Notion", "bundle": "notion.id", "title": "Budget"}
+  ],
+  "busy": [
+    {"ws": "1", "app": "Zen", "title": "GitHub — pull requests"},
+    {"ws": "1", "app": "Zen", "title": "Docs — SwiftUI"},
+    {"ws": "2", "app": "iTerm2", "title": "zsh — ~/code/api"},
+    {"ws": "2", "app": "iTerm2", "title": "htop"},
+    {"ws": "2", "app": "Cursor", "title": "server.ts — api"},
+    {"ws": "3", "app": "Google Chrome", "title": "Research notes"},
+    {"ws": "4", "app": "Figma", "title": "Overview — explorations"},
+    {"ws": "5", "app": "Spotify", "title": "Deep Focus"},
+    {"ws": "D", "app": "Claude", "title": "Claude"},
+    {"ws": "F", "app": "T3 Code (Nightly)", "title": "AeroSpace Workspace Overview Tool"},
+    {"ws": "F", "app": "iTerm2", "title": "swift build"},
+    {"ws": "6", "app": "Slack", "title": "#general"},
+    {"ws": "7", "app": "Mail", "title": "Inbox"},
+    {"ws": "W", "app": "Notion", "title": "Budget"},
+    {"ws": "W", "app": "Notion", "title": "Reading list"},
+    {"ws": "M", "app": "Messages", "title": "Messages"}
+  ]
+}

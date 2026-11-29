@@ -1,0 +1,2323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroOverview — Liquid Glass</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#05060d}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+
+/* ───────── theme tokens ───────── */
+#stage{
+  --ink:#fff; --ink2:rgba(255,255,255,.68); --ink3:rgba(255,255,255,.44);
+  --glass:linear-gradient(165deg,rgba(255,255,255,.17),rgba(255,255,255,.055) 45%,rgba(255,255,255,.10));
+  --glass-solid:rgba(255,255,255,.10);
+  --rim-hi:rgba(255,255,255,.85); --rim-lo:rgba(255,255,255,.10); --rim-mid:rgba(255,255,255,.22);
+  --shadow:0 22px 50px -14px rgba(0,0,10,.55),0 4px 12px rgba(0,0,10,.22);
+  --dim:rgba(6,8,22,.30);
+  --screen:rgba(6,8,24,.30);
+  --ring:#bfe0ff; --glow:rgba(92,170,255,.75);
+  --accent:#4aa8ff;
+  color:var(--ink);
+}
+#stage[data-theme=light]{
+  --ink:#101426; --ink2:rgba(16,20,38,.66); --ink3:rgba(16,20,38,.45);
+  --glass:linear-gradient(165deg,rgba(255,255,255,.58),rgba(255,255,255,.28) 45%,rgba(255,255,255,.42));
+  --glass-solid:rgba(255,255,255,.40);
+  --rim-hi:rgba(255,255,255,1); --rim-lo:rgba(255,255,255,.35); --rim-mid:rgba(255,255,255,.65);
+  --shadow:0 22px 46px -16px rgba(30,45,90,.38),0 3px 10px rgba(30,45,90,.14);
+  --dim:rgba(235,242,255,.14);
+  --screen:rgba(30,50,100,.10);
+  --ring:#fff; --glow:rgba(0,112,255,.78);
+  --accent:#0a6cff;
+}
+
+.wall{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage[data-theme=dark] .wall.light,#stage[data-theme=light] .wall.dark{display:none}
+.dim{position:absolute;inset:0;background:var(--dim);backdrop-filter:blur(5px) saturate(1.15);-webkit-backdrop-filter:blur(5px) saturate(1.15)}
+.screen{touch-action:none}
+.screen.closed .dim{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* ───────── Liquid Glass primitive ───────── */
+.glass{
+  background:var(--glass);
+  backdrop-filter:blur(26px) saturate(1.9) brightness(1.04);
+  -webkit-backdrop-filter:blur(26px) saturate(1.9) brightness(1.04);
+  box-shadow:var(--shadow),inset 0 1px 1px -.5px var(--rim-hi),inset 0 -10px 22px -16px var(--rim-hi),inset 0 0 18px rgba(255,255,255,.05);
+  corner-shape:squircle;
+}
+/* specular edge: 1px gradient rim, bright where the light hits (top-left, bottom-right) */
+.glass::before,.rim::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;corner-shape:inherit;padding:1.2px;pointer-events:none;
+  background:linear-gradient(var(--a,148deg),var(--rim-hi) 0%,var(--rim-lo) 22%,rgba(255,255,255,.04) 50%,var(--rim-lo) 74%,var(--rim-mid) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+/* refraction band: the outer 7px bends the backdrop harder (less blur, more saturation + light) */
+.glass.lens::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;corner-shape:inherit;padding:7px;pointer-events:none;
+  backdrop-filter:blur(6px) saturate(2.6) brightness(1.18) contrast(1.05);
+  -webkit-backdrop-filter:blur(6px) saturate(2.6) brightness(1.18) contrast(1.05);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;opacity:.75;
+}
+
+/* ───────── menu bar / desktop ───────── */
+.menubar{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:20px;padding:0 18px;font-size:13px;font-weight:500;color:var(--ink);text-shadow:0 1px 2px rgba(0,0,0,.18);z-index:5}
+#stage[data-theme=light] .menubar{text-shadow:none}
+.menubar b{font-weight:700}
+.menubar .sp{flex:1}
+.menubar .wsflag{min-width:22px;height:18px;border-radius:6px;display:grid;place-items:center;background:var(--ink);color:#222a44;font-weight:800;font-size:11.5px;text-shadow:none}
+#stage[data-theme=light] .menubar .wsflag{color:#fff}
+.notch{position:absolute;top:0;left:50%;width:200px;height:34px;margin-left:-100px;background:#000;border-radius:0 0 14px 14px;z-index:6}
+.deskwins{position:absolute;left:14px;right:14px;top:42px;bottom:96px;pointer-events:none}
+.screen:not(.closed) .deskwins{transform:scale(.955);opacity:.16}
+.dock{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:11px;padding:10px 12px;border-radius:28px}
+.dock .ico{width:52px;height:52px;border-radius:13px;font-size:24px}
+.screen:not(.closed) .dock{transform:translate(-50%,130px)}
+
+/* ───────── overview ───────── */
+.ov{position:absolute;inset:0}
+.ov .anim{transition:scale .45s var(--spring,ease),box-shadow .2s,translate .3s var(--spring,ease)}
+.screen.closed .ov{pointer-events:none}
+.screen.closed .ov .anim{opacity:0;scale:1.07}
+.screen.closed .ov .plain,.screen.closed .hints{opacity:0}
+.screen.closed .hints{pointer-events:none}
+/* open/close is driven frame by frame by setOpenProgress(), so CSS transitions must stay out of the way */
+.screen.scrubbing .ov .anim,.screen.scrubbing .ov .plain,.screen.scrubbing .sel{transition:none}
+
+/* desktop windows, and the same windows while they fly between the desktop and their card */
+.dwin,.flyer{position:absolute;overflow:hidden;border-radius:12px;background:#1c1d23;box-shadow:0 18px 44px -12px rgba(0,0,10,.55),0 0 0 .5px rgba(0,0,0,.35)}
+.dwin::after,.flyer::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 .5px rgba(255,255,255,.14);pointer-events:none;z-index:2}
+.zoom{position:absolute;left:0;top:0;transform-origin:0 0}
+.flyer{z-index:6;pointer-events:none;container-type:size}
+
+.jump{position:absolute;left:50%;top:48px;transform:translateX(-50%);height:44px;min-width:380px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 20px;font-size:14px;color:var(--ink2);white-space:nowrap}
+.jump .kc{font-size:13px}
+.jump strong{color:var(--ink);font-weight:600}
+.jump.moving{box-shadow:var(--shadow),inset 0 1px 1px -.5px var(--rim-hi),0 0 0 2px var(--accent),0 0 28px var(--glow)}
+
+.sechead{position:absolute;display:flex;align-items:center;justify-content:center;gap:10px;height:30px;white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+#stage[data-theme=light] .sechead{text-shadow:0 0 8px rgba(255,255,255,.8)}
+.sechead svg{width:24px;height:20px;flex:none}
+.sechead .nm{font-size:16px;font-weight:650;letter-spacing:-.01em}
+.sechead .meta{font-size:13px;color:var(--ink2)}
+.sechead .rule{height:1px;width:110px;background:linear-gradient(90deg,transparent,var(--rim-mid))}
+.sechead .rule:last-child{transform:scaleX(-1)}
+.sechead .here{font-size:11px;font-weight:650;padding:2px 8px;border-radius:9px;background:var(--glass-solid);box-shadow:inset 0 0 0 1px var(--rim-lo)}
+
+.card{position:absolute;border-radius:30px;cursor:pointer}
+/* .hover mirrors :hover for the demo cursor, whose synthetic events can't trigger CSS :hover */
+.card:hover,.card.hover{translate:0 -4px}
+.card:hover,.pill:hover,.card.hover,.pill.hover{--a:170deg}
+.card .head{position:absolute;left:12px;right:14px;top:9px;height:30px;display:flex;align-items:center;gap:9px;z-index:1}
+.key{flex:none;min-width:28px;height:28px;padding:0 6px;border-radius:10px;display:grid;place-items:center;font:700 16px/1 ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;background:var(--glass-solid);box-shadow:inset 0 1px 0 var(--rim-mid),inset 0 0 0 1px var(--rim-lo),0 2px 6px rgba(0,0,0,.12)}
+.card.focused .key,.pill.focused{background:linear-gradient(180deg,#5db4ff,#0a6cff);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 3px 12px rgba(10,108,255,.5)}
+.card .lbl{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .lbl span{font-weight:400;color:var(--ink2)}
+.badge{flex:none;display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--ink2)}
+.badge i{width:6px;height:6px;border-radius:3px;background:#34e07a;box-shadow:0 0 7px #34e07a}
+.card.focused .badge i{background:var(--accent);box-shadow:0 0 8px var(--glow)}
+
+.mini{position:absolute;left:10px;right:10px;bottom:10px;border-radius:20px;corner-shape:squircle;background:var(--screen);box-shadow:inset 0 1px 3px rgba(0,0,0,.18),0 1px 0 var(--rim-lo);z-index:1}
+
+.win{position:absolute;border-radius:12px;overflow:hidden;cursor:grab;box-shadow:0 5px 14px -4px rgba(0,0,10,.45),0 0 0 .5px rgba(0,0,0,.35);transition:translate .25s var(--spring,ease),filter .2s;container-type:size;background:#1c1d23}
+.win:hover,.win.hover{filter:brightness(1.09) saturate(1.05);translate:0 -2px}
+.win::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 .5px rgba(255,255,255,.14);pointer-events:none}
+.win.src{opacity:.28}
+.chip{position:absolute;left:50%;bottom:6px;translate:-50% 0;max-width:calc(100% - 10px);display:flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 4px;border-radius:13px;font-size:11.5px;font-weight:550;color:#fff;background:rgba(24,26,40,.58);backdrop-filter:blur(12px) saturate(1.7);-webkit-backdrop-filter:blur(12px) saturate(1.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 12px rgba(0,0,0,.28);white-space:nowrap;z-index:1}
+.chip span:not(.ico){overflow:hidden;text-overflow:ellipsis;min-width:0}
+.chip .ico{width:18px;height:18px;border-radius:5px;font-size:10px}
+@container (max-width:120px){.chip{padding:0 4px;height:28px}.chip span:not(.ico){display:none}.chip .ico{width:20px;height:20px}}
+
+.ico{flex:none;display:grid;place-items:center;color:#fff;font-weight:800;line-height:1;position:relative;corner-shape:squircle;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 3px rgba(0,0,0,.3);text-shadow:0 1px 1px rgba(0,0,0,.2)}
+
+/* fallback when ScreenCaptureKit is unavailable */
+.nothumb .ov .win{background:var(--glass-solid);box-shadow:inset 0 1px 0 var(--rim-mid),inset 0 0 0 1px var(--rim-lo),0 6px 16px -6px rgba(0,0,10,.4)}
+.nothumb .ov .win>.fake,.nothumb .ov .win>.chip{display:none}
+.nothumb .ov .win>.fallback{display:flex}
+.fallback{display:none;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px;text-align:center;color:var(--ink)}
+.fallback .ico{width:min(48px,42cqh,60cqw);height:min(48px,42cqh,60cqw);border-radius:26%;font-size:min(22px,18cqh,28cqw)}
+.fallback span:not(.ico){font-size:12px;font-weight:550;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container (max-height:80px){.fallback span:not(.ico){display:none}}
+
+/* ───────── fake window content ───────── */
+.fake{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg,#fff);font-size:9px;color:var(--fg,#333)}
+.tb{height:18px;flex:none;display:flex;align-items:center;gap:4px;padding:0 7px;background:var(--bar,#e9e9ee)}
+.tb i{width:6px;height:6px;border-radius:3px;background:#ff5f57;flex:none}.tb i:nth-child(2){background:#febc2e}.tb i:nth-child(3){background:#28c840}
+.tb .url{margin-left:8px;flex:1;max-width:62%;height:10px;border-radius:5px;background:var(--url,rgba(0,0,0,.09))}
+.body{flex:1;display:flex;min-height:0}
+.side{width:24%;flex:none;background:var(--side,rgba(0,0,0,.05));padding:8px 6px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.main{flex:1;min-width:0;padding:9px 11px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.ln{height:5px;border-radius:3px;background:currentColor;opacity:.2;flex:none}
+.h1{height:10px;border-radius:4px;background:currentColor;opacity:.72;flex:none}
+.hero{height:30%;flex:none;border-radius:7px;background:var(--hero)}
+.row{display:flex;gap:6px;flex:none;align-items:center}
+.tile3{flex:1;height:30px;border-radius:6px;background:var(--side,rgba(0,0,0,.06))}
+.mono{font:8px/1.65 ui-monospace,"SF Mono",Menlo,monospace;white-space:pre;overflow:hidden}
+.mono .g{color:#5ee08a}.mono .c{color:#5fd0ff}.mono .y{color:#ffd45e}.mono .p{color:#d89bff}.mono .d{opacity:.45}.mono .r{color:#ff7b8a}
+.av{width:12px;height:12px;border-radius:4px;flex:none}
+.bubble{max-width:68%;padding:5px 8px;border-radius:9px;background:var(--side,rgba(0,0,0,.07));display:flex;flex-direction:column;gap:4px;flex:none}
+.bubble.me{align-self:flex-end;background:var(--me,#0a84ff);color:#fff}
+.composer{margin-top:auto;height:18px;flex:none;border-radius:9px;border:1px solid rgba(128,128,128,.3)}
+
+/* ───────── empty tray ───────── */
+.tray{position:absolute;border-radius:28px}
+.tray .tlbl{position:absolute;left:20px;top:0;bottom:0;display:flex;align-items:center;font-size:12px;font-weight:600;color:var(--ink2);z-index:1}
+.pill{position:absolute;border-radius:16px;display:grid;place-items:center;cursor:pointer;font:650 15px/1 ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;background:var(--glass-solid);box-shadow:inset 0 1px 0 var(--rim-mid),inset 0 0 0 1px var(--rim-lo),0 2px 7px rgba(0,0,10,.12);z-index:1;corner-shape:squircle;transition:translate .25s var(--spring,ease),scale .25s var(--spring,ease),background .2s}
+.pill:hover,.pill.hover{translate:0 -3px;background:rgba(255,255,255,.22)}
+#stage[data-theme=light] .pill:hover,#stage[data-theme=light] .pill.hover{background:rgba(255,255,255,.8)}
+.pill.onscreen::after{content:"";position:absolute;bottom:4px;width:4px;height:4px;border-radius:2px;background:#34e07a}
+
+/* drop targets */
+.dragging .card .win{pointer-events:none}
+.card.drop,.pill.drop{box-shadow:0 0 0 2px var(--ring),0 0 0 6px color-mix(in srgb,var(--glow) 45%,transparent),0 0 40px 6px var(--glow)!important}
+.card.drop{scale:1.035}
+.pill.drop{scale:1.28;background:rgba(120,185,255,.42);z-index:3}
+.dragging,.dragging *{cursor:grabbing!important}
+.ghost{position:absolute;z-index:60;pointer-events:none;rotate:-2.5deg;scale:.9;opacity:.95;box-shadow:0 30px 50px -10px rgba(0,0,10,.6),0 0 0 1px rgba(255,255,255,.5)!important}
+.win.ghost{transition:scale .22s var(--spring,ease),opacity .2s}
+.win.ghost.over-pill{scale:.36;opacity:.6}   /* get out of the way so the small target stays visible */
+
+/* ───────── selection ring ───────── */
+.sel{position:absolute;left:0;top:0;pointer-events:none;z-index:4;border-radius:34px;corner-shape:squircle;
+  box-shadow:0 0 0 2.5px var(--ring),0 0 0 6px color-mix(in srgb,var(--glow) 34%,transparent),0 0 34px 8px var(--glow),inset 0 0 18px color-mix(in srgb,var(--glow) 60%,transparent),inset 0 0 3px 1px var(--ring);
+  transition:transform .42s var(--spring,ease),width .42s var(--spring,ease),height .42s var(--spring,ease),border-radius .3s,opacity .2s}
+.sel.snap{transition:none}
+.sel::after{content:"";position:absolute;inset:-2.5px;border-radius:inherit;corner-shape:inherit;padding:2.5px;background:conic-gradient(from 210deg,#fff,transparent 18%,transparent 48%,#fff 58%,transparent 76%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.screen.closed .sel{opacity:0}
+.flash{position:absolute;z-index:8;pointer-events:none;border-radius:28px;background:rgba(255,255,255,.5);box-shadow:0 0 70px 20px var(--glow)}
+
+/* ───────── hint bar, mockup controls, inset ───────── */
+.hints{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);height:42px;border-radius:21px;display:flex;align-items:center;gap:18px;padding:0 22px;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.hints span{display:flex;align-items:center;gap:6px;z-index:1}
+.kc{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 6px;border-radius:6px;font:600 11px/1 ui-rounded,-apple-system,sans-serif;color:var(--ink);background:var(--glass-solid);box-shadow:inset 0 0 0 1px var(--rim-lo),inset 0 1px 0 var(--rim-mid)}
+
+.controls{position:absolute;left:22px;bottom:54px;width:268px;border-radius:24px;padding:12px;display:flex;flex-direction:column;gap:8px;z-index:30}
+.controls .cap,.insetwrap .cap{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);z-index:1}
+.controls .r{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--ink2);z-index:1}
+.seg{display:flex;padding:2px;border-radius:12px;background:var(--screen);width:156px}
+.seg button{flex:1;height:24px;border-radius:10px;font-size:12px;font-weight:600;color:var(--ink2)}
+.seg button[aria-pressed=true]{color:var(--ink);background:var(--glass-solid);box-shadow:inset 0 1px 0 var(--rim-mid),inset 0 0 0 1px var(--rim-lo),0 2px 6px rgba(0,0,0,.2)}
+#stage[data-theme=light] .seg button[aria-pressed=true]{background:#fff}
+
+.insetwrap{position:absolute;right:22px;bottom:54px;width:312px;border-radius:24px;padding:9px 6px 6px;z-index:31;cursor:zoom-in;transition:width .45s var(--spring,ease)}
+.insetwrap .cap{display:flex;justify-content:space-between;padding:0 8px 7px;position:relative}
+.insetbox{position:relative;width:100%;aspect-ratio:1512/982;border-radius:19px;overflow:hidden;z-index:1;corner-shape:squircle}
+.insetbox .screen{position:absolute;left:0;top:0;width:1512px;height:982px;transform-origin:0 0;pointer-events:none}
+.insetwrap.big{width:980px;cursor:zoom-out;background:rgba(20,22,40,.7)}
+#stage[data-theme=light] .insetwrap.big{background:rgba(255,255,255,.75)}
+
+.toast{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);height:34px;border-radius:17px;padding:0 16px;display:flex;align-items:center;font-size:13px;font-weight:550;opacity:0;pointer-events:none;z-index:40;transition:opacity .22s,translate .35s var(--spring,ease);translate:0 8px;white-space:nowrap}
+.toast.show{opacity:1;translate:0 0}
+.reopen{position:absolute;left:50%;bottom:108px;transform:translateX(-50%);height:44px;border-radius:22px;padding:0 22px;font-size:13.5px;font-weight:600;display:none;z-index:40;white-space:nowrap}
+#main.closed ~ .reopen{display:block}
+#main.closed ~ .controls,#main.closed ~ .insetwrap{display:none}
+/* while the walkthrough runs, mockup-only chrome steps aside and the kit's captions take the bottom strip */
+#stage.demo-on>.controls,#stage.demo-on>.insetwrap,#stage.demo-on>.reopen,#stage.demo-on>.toast,#stage.demo-on #main .hints{display:none}
+
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
+@media (prefers-reduced-transparency:reduce){.glass,.chip{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#2a2d42}#stage[data-theme=light] .glass{background:#f2f4fa}.glass.lens::after{display:none}}
+
+/* ───────── v2: floating / fullscreen badges ───────── */
+.tag{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 7px;border-radius:9px;font-size:10px;font-weight:700;letter-spacing:.02em;color:#fff;background:rgba(24,26,40,.66);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 .5px rgba(255,255,255,.25),0 2px 8px rgba(0,0,0,.3);white-space:nowrap}
+.tag.float{background:rgba(88,66,180,.82)}
+.tag.fs{background:rgba(10,108,255,.88)}
+.wtags{position:absolute;right:5px;top:5px;display:flex;gap:5px;z-index:3;pointer-events:none}
+.win.floating,.dwin.floating{box-shadow:0 10px 24px -4px rgba(0,0,10,.65),0 0 0 1px rgba(205,190,255,.55)}
+@container (max-width:150px){.wtags .tag{font-size:0;width:16px;height:16px;padding:0;justify-content:center}.wtags .tag::before{content:"◇";font-size:10px}.wtags .tag.fs::before{content:"⤢"}}
+
+/* ───────── L2: workspace detail ───────── */
+.detail{position:absolute;inset:0;z-index:3;pointer-events:none}
+.detail>*{pointer-events:auto}
+.screen.closed .detail{display:none}
+.screen.scrubbing .detail .anim{transition:none}
+.dpanel{position:absolute;border-radius:40px}
+.dhead{position:absolute;left:20px;right:18px;top:11px;height:36px;display:flex;align-items:center;gap:12px;z-index:1;white-space:nowrap;overflow:hidden}
+.dhead .key{min-width:36px;height:36px;border-radius:12px;font-size:20px}
+.dhead .key.focused{background:linear-gradient(180deg,#5db4ff,#0a6cff);color:#fff}
+.dhead .ttl{font-size:19px;font-weight:680;letter-spacing:-.01em}
+.dhead .meta{font-size:13px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis}
+.dhead .sp{flex:1}
+.groups{display:flex;gap:8px}
+.group{display:flex;align-items:center;gap:7px;height:32px;padding:0 10px 0 5px;border-radius:16px;font-size:12.5px;font-weight:600;color:var(--ink2);background:var(--glass-solid);box-shadow:inset 0 0 0 1px var(--rim-lo),inset 0 1px 0 var(--rim-mid)}
+.group .ico{width:22px;height:22px;border-radius:7px;font-size:11px}
+.group .n{min-width:19px;height:19px;border-radius:10px;display:grid;place-items:center;font-size:11px;font-weight:750;color:var(--ink);background:rgba(127,140,180,.34)}
+.group.on{color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ring),0 0 16px color-mix(in srgb,var(--glow) 55%,transparent)}
+.back{flex:none;height:32px;padding:0 13px;border-radius:16px;font-size:12.5px;font-weight:600;background:var(--glass-solid);box-shadow:inset 0 0 0 1px var(--rim-lo),inset 0 1px 0 var(--rim-mid)}
+.dscreen{position:absolute;border-radius:24px;corner-shape:squircle;background:var(--screen);box-shadow:inset 0 1px 4px rgba(0,0,0,.22),0 1px 0 var(--rim-lo)}
+.dempty{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--ink2);text-align:center;line-height:1.8}
+
+.lwin{position:absolute;overflow:hidden;border-radius:16px;corner-shape:squircle;cursor:grab;background:#1c1d23;container-type:size;box-shadow:0 14px 34px -10px rgba(0,0,10,.62),0 0 0 .5px rgba(0,0,0,.4);transition:opacity .25s,filter .2s,box-shadow .2s}
+.lwin::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 .5px rgba(255,255,255,.16);pointer-events:none;z-index:2}
+.lwin:hover,.lwin.hover{filter:brightness(1.07)}
+.lwin.floating{box-shadow:0 26px 54px -10px rgba(0,0,10,.75),0 0 0 1.5px rgba(205,190,255,.6)}
+.lwin.sib::after{box-shadow:inset 0 0 0 2.5px rgba(170,212,255,.8)}
+.lwin.peek{opacity:.38}
+.lwin.src{opacity:.25}
+.lwin .chip{height:34px;bottom:10px;border-radius:17px;font-size:13.5px;padding:0 14px 0 5px;gap:8px}
+.lwin .chip .ico{width:24px;height:24px;border-radius:7px;font-size:12px}
+.lwin .wtags{right:10px;top:10px}
+.lwin .wtags .tag{height:23px;border-radius:12px;font-size:11.5px;padding:0 10px}
+.lwin .wskey{position:absolute;left:10px;bottom:10px;z-index:3;height:34px;padding:0 12px;border-radius:12px;display:flex;align-items:center;font:750 15px/1 ui-rounded,-apple-system,sans-serif;color:#fff;background:linear-gradient(180deg,#5db4ff,#0a6cff);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 12px rgba(0,0,0,.35)}
+.lwin .confirm{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:rgba(80,8,20,.62);color:#fff;font-size:16px;font-weight:650;text-align:center;padding:10px}
+.nothumb .lwin{background:#2b3050}
+.nothumb .lwin>.zoom,.nothumb .lwin>.chip{display:none}
+.nothumb .lwin>.fallback{display:flex;color:#fff}
+
+/* the rail: every workspace with windows, as a drop target for "send" */
+.rail{position:absolute;top:38px;height:70px;border-radius:24px;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px}
+.rail .rlbl{font-size:12px;font-weight:600;color:var(--ink2);margin-right:4px;line-height:1.35;white-space:nowrap;z-index:1}
+.rchip{position:relative;height:56px;border-radius:14px;cursor:pointer;background:var(--glass-solid);box-shadow:inset 0 1px 0 var(--rim-mid),inset 0 0 0 1px var(--rim-lo);z-index:1;flex:none;transition:scale .25s var(--spring,ease),box-shadow .25s}
+.rchip b{position:absolute;left:7px;top:50%;translate:0 -50%;font:750 14px/1 ui-rounded,-apple-system,sans-serif}
+.rchip .rmini{position:absolute;left:24px;right:5px;top:6px;bottom:6px;border-radius:7px;background:var(--screen);overflow:hidden}
+.rchip .rmini i{position:absolute;border-radius:3px;box-shadow:0 0 0 .5px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.35)}
+.rchip.cur{box-shadow:inset 0 0 0 2px var(--accent),0 0 14px color-mix(in srgb,var(--glow) 55%,transparent)}
+.rchip:hover,.rchip.hover{scale:1.07}
+.rail.pick .rchip:not(.cur){box-shadow:inset 0 0 0 1.5px var(--ring),0 0 12px color-mix(in srgb,var(--glow) 45%,transparent)}
+.rchip.drop,.rchip.got{scale:1.22;box-shadow:0 0 0 2px var(--ring),0 0 0 6px color-mix(in srgb,var(--glow) 45%,transparent),0 0 34px 8px var(--glow);z-index:3}
+.fly{position:absolute;z-index:20;pointer-events:none;border-radius:16px;overflow:hidden;box-shadow:0 30px 60px -8px rgba(0,0,10,.7),0 0 0 2px var(--ring),0 0 36px var(--glow)}
+
+/* action bar */
+.abar{position:absolute;left:190px;top:808px;width:1540px;height:98px;border-radius:30px;display:flex;align-items:center;gap:14px;padding:0 14px 0 18px}
+.ainfo{width:356px;flex:none;display:flex;align-items:center;gap:12px;z-index:1;min-width:0}
+.ainfo>.ico{width:48px;height:48px;border-radius:13px;font-size:20px}
+.ainfo .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ainfo .app{font-size:16px;font-weight:680;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.ainfo .bid{font:11px/1.35 ui-monospace,"SF Mono",Menlo,monospace;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ainfo .st{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ainfo .st strong{color:var(--ink);font-weight:650}
+.acts{flex:1;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:38px 38px;gap:6px;z-index:1}
+.act{display:flex;align-items:center;gap:7px;padding:0 8px;border-radius:13px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;background:var(--glass-solid);box-shadow:inset 0 0 0 1px var(--rim-lo),inset 0 1px 0 var(--rim-mid);transition:box-shadow .2s,scale .25s var(--spring,ease),background .2s}
+.act .ks{display:flex;gap:2px;flex:none}
+.act .kc{min-width:19px;height:20px;padding:0 4px;font-size:11px}
+.act button.kc{cursor:pointer;border:0}
+.act:hover{background:rgba(255,255,255,.2)}
+.act.fired{scale:1.07;background:rgba(74,168,255,.42);box-shadow:inset 0 0 0 1.5px var(--ring),0 0 22px var(--glow)}
+.act.go{background:linear-gradient(180deg,rgba(93,180,255,.55),rgba(10,108,255,.5))}
+
+/* the selection ring turns into a small lens while it is travelling */
+.sel.liquid{transition:none;background:color-mix(in srgb,var(--ring) calc(var(--m,0) * 24%),transparent);backdrop-filter:brightness(calc(1 + var(--m,0) * .22)) saturate(calc(1 + var(--m,0) * .8));-webkit-backdrop-filter:brightness(calc(1 + var(--m,0) * .22)) saturate(calc(1 + var(--m,0) * .8))}
+
+.dig{flex:none;width:24px;height:24px;margin-left:-3px;border-radius:9px;font-size:12px;display:none;place-items:center;background:var(--glass-solid);box-shadow:inset 0 0 0 1px var(--rim-lo),inset 0 1px 0 var(--rim-mid)}
+.card:hover .dig,.card.hover .dig{display:grid}
+#stage.demo-on .dig{display:none}
+#stage.l2>.controls,#stage.l2>.insetwrap{opacity:0;pointer-events:none}
+
+/* DemoKit chrome, restyled locally as glass and moved clear of this design's rail, panel and action bar */
+#stage .dk-hud{top:auto;bottom:125px;left:32px;transform:none;font-weight:600;font-size:14px;padding:7px 16px;background:linear-gradient(165deg,rgba(60,70,120,.72),rgba(24,28,56,.72));border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 26px rgba(0,0,10,.4);backdrop-filter:blur(18px) saturate(1.8);-webkit-backdrop-filter:blur(18px) saturate(1.8)}
+#stage.l2 .dk-keys{left:170px;top:430px}
+</style>
+</head>
+<body>
+<div id="stage" data-theme="dark">
+  <div class="screen" id="main" style="position:absolute;inset:0"></div>
+
+  <button class="reopen glass" id="reopen">Overview closed · swipe up with four fingers (click, or press ↑ / space)</button>
+
+  <div class="controls glass">
+    <div class="cap">Mockup controls</div>
+    <div class="r">Data<div class="seg" data-ctl="data"><button data-v="today" aria-pressed="true">Today</button><button data-v="busy" aria-pressed="false">Busy</button></div></div>
+    <div class="r">Wallpaper<div class="seg" data-ctl="theme"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light" aria-pressed="false">Light</button></div></div>
+    <div class="r">Thumbnails<div class="seg" data-ctl="thumbs"><button data-v="on" aria-pressed="true">Live</button><button data-v="off" aria-pressed="false">Icons</button></div></div>
+  </div>
+
+  <div class="insetwrap glass" id="insetwrap" title="Click to enlarge">
+    <div class="cap"><span>Built-in 14″ · same moment</span><span id="insethint">enlarge ⤢</span></div>
+    <div class="insetbox" id="insetbox"><div class="screen" id="inset"></div></div>
+  </div>
+
+  <div class="toast glass" id="toast" role="status"></div>
+</div>
+
+<script>
+'use strict';
+/* ═════════ data (inline copy of designs/data.json) ═════════ */
+const DATA = {
+  monitors: {
+    1: {name:'External Display', kind:'24″ 4K · Main', w:1920, h:1080},
+    2: {name:'Built-in Retina Display', kind:'MacBook Pro 14″', w:1512, h:982}
+  },
+  workspaces: {
+    1: ['1','2','3','4','5','A','B','E','G','I','M','N','O','P','Q','R','S','T','U','W','X','Y','Z'],
+    2: ['6','7','8','9','C','D','F','V']
+  },
+  focused: 'F',
+  visible: {1:'3', 2:'F'},
+  today: [
+    ['1','Zen','Account settings — Zen'],['2','iTerm2','MAC · ~'],['3','Google Chrome','Research notes — Google Chrome'],
+    ['D','Claude','Claude'],['F','T3 Code (Nightly)','AeroSpace Workspace Overview Tool'],['W','Notion','Budget']
+  ],
+  busy: [
+    ['1','Zen','GitHub — pull requests'],['1','Zen','Docs — SwiftUI'],['2','iTerm2','zsh — ~/code/api'],['2','iTerm2','htop'],['2','Cursor','server.ts — api'],
+    ['3','Google Chrome','Research notes'],['4','Figma','Overview — explorations'],['5','Spotify','Deep Focus'],['D','Claude','Claude'],
+    ['F','T3 Code (Nightly)','AeroSpace Workspace Overview Tool'],['F','iTerm2','swift build'],['6','Slack','#general'],['7','Mail','Inbox'],
+    ['W','Notion','Budget'],['W','Notion','Reading list'],['M','Messages','Messages']
+  ]
+};
+
+const APPS = {
+  'Zen':               {g:'◎', c:['#ff9a6b','#e0466e'], kind:'zen'},
+  'iTerm2':            {g:'›_', c:['#3a3f4b','#0c0d10'], kind:'term'},
+  'Google Chrome':     {g:'◉', c:['#5aa0ff','#1a62d6'], kind:'chrome'},
+  'Claude':            {g:'✳', c:['#e8916b','#c4603c'], kind:'claude'},
+  'T3 Code (Nightly)': {g:'T3', c:['#6a5cff','#201a52'], kind:'t3'},
+  'Notion':            {g:'N', c:['#4a4a4a','#101010'], kind:'notes'},
+  'Cursor':            {g:'⬢', c:['#5c6270','#15171d'], kind:'editor'},
+  'Figma':             {g:'F', c:['#b36bff','#ff5c6c'], kind:'design'},
+  'Spotify':           {g:'≋', c:['#2ee06b','#0f8f42'], kind:'music'},
+  'Slack':             {g:'#', c:['#8a3f8f','#46134a'], kind:'slack'},
+  'Mail':              {g:'✉', c:['#4fc3ff','#0a6cff'], kind:'mail'},
+  'Messages':          {g:'💬', c:['#6ff07a','#14b83a'], kind:'msg'}
+};
+
+/* ═════════ state ═════════ */
+/* the user's `on-window-detected` float rules (~/.aerospace.toml); Chrome only floats its DevTools windows */
+const FLOAT_APPS = new Set(['Finder','iTerm2','Spotify','Postman','Wispr Flow','Zed','Excel','Numbers','Word']);
+const BUNDLES = {
+  'Zen':'app.zen-browser.zen', 'iTerm2':'com.googlecode.iterm2', 'Google Chrome':'com.google.Chrome',
+  'Claude':'com.anthropic.claudefordesktop', 'T3 Code (Nightly)':'t3code', 'Notion':'notion.id',
+  /* not in data.json: usual ids, for the mock only */
+  'Cursor':'com.todesktop.230313mzl4w4u92', 'Figma':'com.figma.Desktop', 'Spotify':'com.spotify.client',
+  'Slack':'com.tinyspeck.slackmacgap', 'Mail':'com.apple.mail', 'Messages':'com.apple.MobileSMS'
+};
+/* the walkthrough needs several windows on workspace 2, so the mock starts on the `busy` set */
+const START_DATA = 'busy';
+let dataset = START_DATA, thumbs = true, state;
+function loadState(name){
+  const wins = DATA[name].map((r,i)=>({id:'w'+i, ws:r[0], app:r[1], title:r[2], floating:FLOAT_APPS.has(r[1]), fs:false, scale:1}));
+  return {wins, focused:DATA.focused, visible:{...DATA.visible}, previous:'3', trees:{}};
+}
+state = loadState(dataset);
+let sel = {ws:'F'};             // L1 selection: always a workspace
+/* L2: workspace shown, selected window, app-cycling mode, close confirmation, "choose a target" mode */
+let det = {ws:'F', win:null, app:null, armed:null, pick:false};
+/* The workspace whose windows the main stage shows as its desktop. The shared storyboard starts on F's desktop
+   (data.json assigns F to the built-in display, which is where the overview lists it). */
+const HOME_DESK = 'F';
+let desk = HOME_DESK;
+let kit = null;                  // DemoKit handle, created at the end of this script
+const instant = () => !!kit?.k.fast;                          // fast-forwarding to a chapter
+const demoOn = () => $('#stage').classList.contains('demo-on'); // walkthrough running or paused
+
+const $ = (s,r=document)=>r.querySelector(s);
+const esc = s => s.replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const monOf = ws => DATA.workspaces[1].includes(ws) ? 1 : 2;
+const ALL_WS = () => [...DATA.workspaces[1], ...DATA.workspaces[2]];
+const winsOf = ws => state.wins.filter(w=>w.ws===ws);
+const winById = id => state.wins.find(w=>w.id===id);
+
+const SPRING = 'linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077 22.1%,1.12,1.141,1.149 28.5%,1.138 30.8%,1.047 38.5%,1.01 43.5%,.985 49%,.975 55%,.983 63%,1.001 73%,1.005 82%,1)';
+const SOFT = CSS.supports('animation-timing-function', SPRING) ? SPRING : 'cubic-bezier(.22,1.2,.36,1)';
+$('#stage').style.setProperty('--spring', SOFT);
+
+/* ═════════ wallpapers (original abstract art, inline SVG) ═════════ */
+let wallSeq = 0;
+function wallpaper(variant){
+  const u = 'g'+(wallSeq++);
+  const P = variant==='dark'
+    ? {sky:['#0b1030','#1c1a5c','#052a4a'], r:[['#5b4bff','#b43cc8'],['#ff4f8b','#ff9a4d'],['#00a8c8','#1f5bff'],['#0fd6a8','#0a5d86'],['#142a66','#070b22']], orb:'#ff7ac0', orb2:'#38d6ff'}
+    : {sky:['#a9d8ff','#e4e0ff','#ffe3d2'], r:[['#8f9bff','#e79bf0'],['#ff9fb4','#ffc98a'],['#5fd3ee','#6f9bff'],['#7fe8cb','#48b4dc'],['#3f87d8','#2a5cae']], orb:'#ffc4dd', orb2:'#bdf3ff'};
+  const lg=(i,c,x2=1,y2=1)=>`<linearGradient id="${u}-${i}" x1="0" y1="0" x2="${x2}" y2="${y2}">${c.map((k,j)=>`<stop offset="${j/(c.length-1)}" stop-color="${k}"/>`).join('')}</linearGradient>`;
+  const paths=[
+    'M-40 250C260 90 520 470 900 340S1500 -20 1960 170V1120H-40Z',
+    'M-40 520C330 300 600 690 1010 540S1640 190 1960 380V1120H-40Z',
+    'M-40 640C230 520 520 860 930 720S1580 450 1960 620V1120H-40Z',
+    'M-40 830C380 640 660 1000 1120 860S1700 690 1960 790V1120H-40Z',
+    'M-40 990C420 860 800 1100 1250 990S1750 900 1960 950V1120H-40Z'];
+  return `<svg class="wall ${variant}" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
+    ${lg('s',P.sky)}${P.r.map((c,i)=>lg(i,c,1,.5)).join('')}
+    <radialGradient id="${u}-o"><stop offset="0" stop-color="${P.orb}" stop-opacity=".95"/><stop offset="1" stop-color="${P.orb}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${u}-p"><stop offset="0" stop-color="${P.orb2}" stop-opacity=".85"/><stop offset="1" stop-color="${P.orb2}" stop-opacity="0"/></radialGradient></defs>
+    <rect width="1920" height="1080" fill="url(#${u}-s)"/>
+    <circle cx="1500" cy="180" r="520" fill="url(#${u}-o)"/><circle cx="260" cy="330" r="470" fill="url(#${u}-p)"/>
+    ${paths.map((d,i)=>`<path d="${d}" fill="url(#${u}-${i})" opacity="${i<2?.84:.93}"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity="${variant==='dark'?.3:.7}" stroke-width="1.6"/>`).join('')}
+    <circle cx="1180" cy="760" r="420" fill="url(#${u}-o)" opacity=".5"/>
+  </svg>`;
+}
+
+/* ═════════ fake window thumbnails ═════════ */
+const lines = (...w)=>w.map(x=>`<div class="ln" style="width:${x}%"></div>`).join('');
+const tb = (url=true)=>`<div class="tb"><i></i><i></i><i></i>${url?'<div class="url"></div>':''}</div>`;
+const box = (vars, inner)=>`<div class="fake" style="${vars}">${inner}</div>`;
+function fake(w){
+  const k = (APPS[w.app]||{}).kind, t = esc(w.title);
+  switch(k){
+    case 'zen': return box('--bg:#fbf7f2;--bar:#efe6dc;--side:#f1e9df;--fg:#3a2e28;--hero:linear-gradient(120deg,#ffb38a,#e56b8f)',
+      tb()+`<div class="body"><div class="side">${lines(80,62,74,50,68)}</div><div class="main"><div class="h1" style="width:56%"></div>${lines(88,72)}<div class="row"><div class="tile3" style="background:var(--hero)"></div></div>${lines(94,81,90,60,86,74,91,55)}</div></div>`);
+    case 'chrome': return box('--bg:#fff;--bar:#dee5f2;--fg:#1e2b4a;--hero:linear-gradient(115deg,#1a73e8,#5ec8f2)',
+      tb()+`<div class="body"><div class="main"><div class="h1" style="width:44%"></div><div class="hero"></div><div class="row"><div class="tile3"></div><div class="tile3"></div><div class="tile3"></div></div>${lines(92,84,90,66,78,88,52)}</div></div>`);
+    case 'term': return box('--bg:#0f1117;--bar:#1b1e27;--fg:#d6dae6',
+      tb(false)+`<div class="main"><div class="mono">${w.title==='htop'
+        ? `<span class="c">  1[</span><span class="g">|||||||||||</span><span class="r">|||</span><span class="d">      42%]</span>\n<span class="c">  2[</span><span class="g">||||||</span><span class="d">              19%]</span>\n<span class="c">  3[</span><span class="g">|||||||||||||||</span><span class="y">||</span><span class="d">   71%]</span>\n<span class="c">Mem[</span><span class="y">||||||||||||</span><span class="d">  11.2G/18G]</span>\n\n<span class="g">  PID USER   CPU% Command</span>\n  812 dev    38.1 node\n 1044 dev    12.4 swift-build\n  377 dev     6.0 postgres\n  219 dev     2.2 zsh`
+        : w.title==='swift build'
+        ? `<span class="g">❯</span> swift build -c release\n<span class="d">Building for production...</span>\n[12/14] Compiling OverviewIPC\n[13/14] Compiling AeroOverview\n<span class="g">Build complete!</span> <span class="d">(8.42s)</span>\n<span class="g">❯</span> ▊`
+        : `<span class="d">Last login: Sat Nov 28</span>\n<span class="g">❯</span> cd <span class="c">~/code</span>\n<span class="g">❯</span> git status\nOn branch <span class="p">main</span>\n<span class="y">  modified: server.ts</span>\n<span class="g">❯</span> npm run dev\n<span class="c">  ➜ ready in 212 ms</span>\n<span class="g">❯</span> ▊`}</div></div>`);
+    case 'editor': return box('--bg:#16181f;--bar:#1f222c;--side:#1b1d26;--fg:#c9cfe0',
+      tb(false)+`<div class="body"><div class="side">${lines(70,88,56,76,64,80)}</div><div class="main"><div class="mono"><span class="p">import</span> { serve } <span class="p">from</span> <span class="g">'./http'</span>\n<span class="p">import</span> { db } <span class="p">from</span> <span class="g">'./db'</span>\n\n<span class="p">const</span> <span class="c">app</span> = serve()\napp.<span class="y">get</span>(<span class="g">'/items'</span>, <span class="p">async</span> () =&gt; {\n  <span class="p">const</span> rows = <span class="p">await</span> db.<span class="y">all</span>()\n  <span class="p">return</span> rows.<span class="y">map</span>(toDTO)\n})\n\napp.<span class="y">listen</span>(<span class="c">3000</span>)</div></div></div>`);
+    case 'claude': return box('--bg:#f7f3ec;--bar:#efe9df;--side:#ede6da;--fg:#3b332b;--me:#e5dccd',
+      tb(false)+`<div class="body"><div class="side">${lines(74,88,60,70,82)}</div><div class="main"><div class="bubble me" style="width:56%;color:#3b332b">${lines(100,70)}</div><div class="row"><span style="color:#cf6f4c;font-size:13px">✳</span><div class="h1" style="width:42%;height:7px"></div></div>${lines(90,82,94,48,86,68)}<div class="composer"></div></div></div>`);
+    case 't3': return box('--bg:#121118;--bar:#17161f;--side:#181721;--fg:#dcdaf0;--me:#463cb0',
+      tb(false)+`<div class="body"><div class="side"><div class="h1" style="width:60%;height:7px"></div>${lines(86,70,92,64,78,55)}</div><div class="main"><div class="bubble me" style="width:60%">${lines(100,64)}</div>${lines(88,76,92,58)}<div class="bubble" style="max-width:100%;background:#1d1c28"><div class="mono"><span class="g">+ OverviewView.swift</span>\n<span class="r">- CardGrid.swift</span></div></div>${lines(70,84)}<div class="composer"></div></div></div>`);
+    case 'notes': { const budget = /budget/i.test(w.title);
+      return box('--bg:#fff;--bar:#f7f6f3;--side:#f5f4f0;--fg:#37352f',
+      tb(false)+`<div class="body"><div class="side">${lines(66,80,54,72)}</div><div class="main"><div style="font:750 13px -apple-system,sans-serif;white-space:nowrap">${budget?'💰':'📚'} ${t}</div>${budget
+        ? [58,71,44,66,52].map((x,i)=>`<div class="row" style="border-bottom:1px solid #eae8e2;padding-bottom:4px"><div class="ln" style="width:38%"></div><div class="ln" style="width:20%"></div><span style="margin-left:auto;width:${x/3}%;height:7px;border-radius:3px;background:${['#d3e7d6','#fde2c4','#d6e4f7','#f3d5e4','#e3dcf5'][i]}"></span></div>`).join('')
+        : [74,60,82,52,68].map((x,i)=>`<div class="row"><span style="width:9px;height:9px;border-radius:2px;border:1px solid #999;background:${i<2?'#2383e2':'none'};flex:none"></span><div class="ln" style="width:${x}%"></div></div>`).join('')}</div></div>`); }
+    case 'design': return box('--bg:#2b2b2f;--bar:#1f1f23;--side:#242428;--fg:#ddd',
+      tb(false)+`<div class="body"><div class="side" style="width:18%">${lines(80,64,72,58,76)}</div><div class="main" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${['#6a7bff,#c36bff','#ff8a6b,#ffcf6b','#37c9c0,#3a7bff','#ff6b9d,#8a5cff'].map(c=>`<div style="border-radius:5px;background:linear-gradient(135deg,${c});box-shadow:0 0 0 1px rgba(255,255,255,.25)"></div>`).join('')}</div><div class="side" style="width:18%">${lines(60,86,72,48)}</div></div>`);
+    case 'music': return box('--bg:#101312;--bar:#0b0d0c;--side:#0b0d0c;--fg:#e8f5ec',
+      tb(false)+`<div class="body"><div class="side">${lines(72,56,84,66)}</div><div class="main"><div class="row" style="align-items:flex-end;gap:9px"><div style="width:30%;aspect-ratio:1;border-radius:6px;background:linear-gradient(135deg,#1ed760,#0b4f8a)"></div><div style="font:800 14px -apple-system,sans-serif;white-space:nowrap">${t}</div></div>${lines(88,74,82,66,90)}<div style="margin-top:auto;height:4px;flex:none;border-radius:2px;background:linear-gradient(90deg,#1ed760 42%,#333 42%)"></div></div></div>`);
+    case 'slack': return box('--bg:#fff;--bar:#3f0e40;--side:#4a154b;--fg:#222',
+      tb(false)+`<div class="body"><div class="side" style="color:#fff">${lines(70,56,82,64,74)}</div><div class="main"><div style="font:750 11px -apple-system,sans-serif">${t}</div>${['#e8a13a','#2aa889','#c14f9c','#4a7fe0'].map(c=>`<div class="row" style="align-items:flex-start"><span class="av" style="background:${c}"></span><div style="flex:1;display:flex;flex-direction:column;gap:4px">${lines(34,82)}</div></div>`).join('')}<div class="composer"></div></div></div>`);
+    case 'mail': return box('--bg:#fff;--bar:#ececf0;--side:#f3f4f8;--fg:#222',
+      tb(false)+`<div class="body"><div class="side" style="width:38%;gap:5px">${[0,1,2,3,4].map(i=>`<div style="padding:4px 5px;border-radius:5px;flex:none;display:flex;flex-direction:column;gap:3px;background:${i?'transparent':'#0a6cff'};color:${i?'#222':'#fff'}">${lines(62,94)}</div>`).join('')}</div><div class="main"><div class="h1" style="width:70%"></div>${lines(40,92,86,94,72,88,56)}</div></div>`);
+    case 'msg': return box('--bg:#fff;--bar:#ececf0;--side:#f0f1f5;--fg:#222',
+      tb(false)+`<div class="body"><div class="side">${[1,2,3,4].map(()=>`<div class="row"><span class="av" style="border-radius:6px;background:#b8bccb"></span><div class="ln" style="flex:1"></div></div>`).join('')}</div><div class="main"><div class="bubble" style="width:52%">${lines(100,58)}</div><div class="bubble me" style="width:46%">${lines(100)}</div><div class="bubble" style="width:38%">${lines(100)}</div><div class="bubble me" style="width:58%">${lines(100,66)}</div><div class="composer"></div></div></div>`);
+    default: return box('', tb()+'<div class="main"></div>');
+  }
+}
+const appMeta = a => APPS[a] || {g:a[0], c:['#778','#334']};
+const icon = a => { const m=appMeta(a); return `<span class="ico" style="background:linear-gradient(160deg,${m.c[0]},${m.c[1]})">${m.g}</span>`; };
+const shortName = a => a.replace(' (Nightly)','').replace('Google ','');
+
+
+/* ═════════ tiling model ═════════
+   A mock of AeroSpace's tree: a root container (tiles or accordion, horizontal or vertical) of columns; a column is a
+   stack of rows; a row with two ids is a nested split made by join-with. Natively the real window frames are used. */
+function treeOf(ws){
+  const T = state.trees[ws] || (state.trees[ws] = {mode:'tiles', orient:'h', cols:null});
+  const tiled = winsOf(ws).filter(w=>!w.floating).map(w=>w.id);
+  if(!T.cols){
+    const n=tiled.length, left = n<=2 ? 1 : Math.floor(n/2);
+    T.cols = n===0 ? [] : n<=2 ? tiled.map(id=>({w:1, rows:[[id]]}))
+      : [{w:1, rows:tiled.slice(0,left).map(id=>[id])}, {w:1, rows:tiled.slice(left).map(id=>[id])}];
+  }
+  for(const c of T.cols) c.rows = c.rows.map(r=>r.filter(id=>tiled.includes(id))).filter(r=>r.length);
+  T.cols = T.cols.filter(c=>c.rows.length);
+  const have = new Set(T.cols.flatMap(c=>c.rows.flat()));
+  for(const id of tiled) if(!have.has(id)) T.cols.push({w:1, rows:[[id]]});
+  return T;
+}
+/* unit frames for every window of a workspace: {r:[x,y,w,h], z}. `top` = the window an accordion or float stack raises. */
+function framesOf(ws, top){
+  const list=winsOf(ws), T=treeOf(ws), out=new Map();
+  const tiled = T.cols.flatMap(c=>c.rows.flat());
+  if(T.mode==='accordion' && tiled.length>1){
+    const n=tiled.length, p=Math.min(.075,.3/(n-1)), at=Math.max(0,tiled.indexOf(top));
+    tiled.forEach((id,i)=>{
+      const a=i*p, len=1-(n-1)*p;
+      out.set(id,{r:T.orient==='h'?[a,0,len,1]:[0,a,1,len], z:10-Math.abs(i-at)});
+    });
+  } else {
+    const total=T.cols.reduce((s,c)=>s+c.w,0); let x=0;
+    for(const c of T.cols){
+      const cw=c.w/total, rh=1/c.rows.length;
+      c.rows.forEach((row,j)=>row.forEach((id,i)=>{
+        const r=[x+cw*i/row.length, rh*j, cw/row.length, rh];
+        out.set(id,{r:T.orient==='h'?r:[r[1],r[0],r[3],r[2]], z:1});
+      }));
+      x+=cw;
+    }
+  }
+  /* floating windows sit above the tiled layout */
+  const floats=list.filter(w=>w.floating);
+  const SOLO_OVER=[[.49,.40,.46,.53]], SOLO=[[.17,.13,.66,.74]];
+  const MANY=[[.035,.27,.47,.60],[.50,.11,.465,.57],[.29,.42,.46,.53],[.12,.08,.45,.5],[.45,.45,.45,.5]];
+  const slots = floats.length>1 ? MANY : tiled.length ? SOLO_OVER : SOLO;
+  floats.forEach((w,i)=>{
+    const [x,y,fw,fh]=slots[i%slots.length], nw=Math.min(.98,fw*w.scale), nh=Math.min(.96,fh*w.scale);
+    out.set(w.id,{r:[Math.max(.01,Math.min(.99-nw,x-(nw-fw)/2)), Math.max(.02,Math.min(.98-nh,y-(nh-fh)/2)), nw, nh], z:(w.id===top?30:20)+i*.1});
+  });
+  for(const w of list) if(w.fs) out.set(w.id,{r:[0,0,1,1], z:40});
+  return out;
+}
+const winTags = w => (w.floating?'<span class="tag float">floating</span>':'')+(w.fs?'<span class="tag fs">fullscreen</span>':'');
+function tilesHTML(ws, W, H, gap){
+  const f = framesOf(ws);
+  return winsOf(ws).map(w=>{
+    const {r:[x,y,fw,fh], z} = f.get(w.id);
+    const l = x*(W-gap)+gap, t = y*(H-gap)+gap, wd = fw*(W-gap)-gap, ht = fh*(H-gap)-gap;
+    return `<div class="win ${w.floating?'floating':''}" data-win="${w.id}" style="left:${l}px;top:${t}px;width:${wd}px;height:${ht}px;z-index:${Math.round(z)}" title="${esc(w.app+' — '+w.title+(w.floating?' (floating)':''))}">${fake(w)}
+      <div class="fallback">${icon(w.app)}<span>${esc(w.title)}</span></div>
+      <div class="chip">${icon(w.app)}<span>${esc(w.title)}</span></div>${winTags(w)?`<div class="wtags">${winTags(w)}</div>`:''}</div>`;
+  }).join('');
+}
+
+/* ═════════ desktop windows ═════════ */
+const DESK_Z = 1.9;   // desktop windows draw the same fake content, magnified to a believable text size
+function deskRect([x,y,fw,fh], W, H){
+  const aw=W-28, ah=H-138, gap=8;
+  return {x:14+x*(aw-gap)+gap, y:42+y*(ah-gap)+gap, w:fw*(aw-gap)-gap, h:fh*(ah-gap)-gap};
+}
+const zoomStyle = (w,h,z) => `width:${w/z}px;height:${h/z}px;transform:scale(${z})`;
+function deskHTML(ws, W, H){
+  const f = framesOf(ws, state.top);
+  return winsOf(ws).map(w=>{
+    const {r:u, z} = f.get(w.id), r = deskRect(u, W, H);
+    return `<div class="dwin ${w.floating?'floating':''}" style="left:${r.x-14}px;top:${r.y-42}px;width:${r.w}px;height:${r.h}px;z-index:${Math.round(z)}"><div class="zoom" style="${zoomStyle(r.w,r.h,DESK_Z)}">${fake(w)}</div></div>`;
+  }).join('');
+}
+
+/* ═════════ adaptive layout ═════════ */
+const AREA = [0,1,1.7,2.3,2.8,3.3];           // card area weight by window count
+const HEAD=44, PAD=10, GAP=22, SECOND=.76;     // SECOND: scale of the other monitor's section
+const PILL_W=48, PILL_H=40, PILL_GAP=8, TRAY_PAD=9, TRAY_LABEL=96;
+
+function layoutSection(mon, s, maxW){
+  const m = DATA.monitors[mon], aspect = m.w/m.h;
+  const occ = DATA.workspaces[mon].filter(ws=>winsOf(ws).length);
+  const empty = DATA.workspaces[mon].filter(ws=>!winsOf(ws).length);
+  const cards = occ.map(ws=>{
+    const w = Math.round(s*Math.sqrt(AREA[Math.min(winsOf(ws).length,5)]));
+    const th = Math.round((w-2*PAD)/aspect);
+    return {ws, w, th, h:th+HEAD+PAD};
+  });
+  /* ordered masonry: keep workspace order (spatial memory), balance rows */
+  const pack = limit => {
+    const rows=[]; let row=[], rw=0;
+    for(const c of cards){
+      if(row.length && rw+GAP+c.w>limit){ rows.push(row); row=[]; rw=0; }
+      rw += (row.length?GAP:0)+c.w; row.push(c);
+    }
+    if(row.length) rows.push(row);
+    return rows;
+  };
+  let rows = pack(maxW);
+  if(rows.length>1){
+    let lo = Math.max(...cards.map(c=>c.w)), hi = maxW;
+    const n = rows.length;
+    while(hi-lo>4){ const mid=(lo+hi)/2; if(pack(mid).length>n) lo=mid; else hi=mid; }
+    rows = pack(hi);
+  }
+  const rowH = rows.map(r=>Math.max(...r.map(c=>c.h)));
+  const cardsH = rowH.reduce((a,b)=>a+b,0) + GAP*Math.max(0,rows.length-1);
+  const perRow = Math.max(1, Math.min(empty.length, Math.floor((maxW-TRAY_LABEL-TRAY_PAD*2+PILL_GAP)/(PILL_W+PILL_GAP))));
+  const pRows = empty.length ? Math.ceil(empty.length/perRow) : 0;
+  const trayH = pRows ? pRows*PILL_H+(pRows-1)*PILL_GAP+TRAY_PAD*2 : 0;
+  const trayW = pRows ? TRAY_LABEL+perRow*(PILL_W+PILL_GAP)-PILL_GAP+TRAY_PAD*2 : 0;
+  const height = 30+14 + cardsH + (cards.length&&pRows?18:0) + trayH;
+  return {mon, rows, rowH, cardsH, empty, perRow, trayH, trayW, height, occ:occ.length, tooWide:cards.some(c=>c.w>maxW)};
+}
+function solve(here, W, availH, maxA, maxB){
+  const other = here===1?2:1;
+  const at = s => [layoutSection(here,s,maxA), layoutSection(other,s*SECOND,maxB)];
+  let lo=120, hi=432;
+  for(let i=0;i<22;i++){
+    const mid=(lo+hi)/2, L=at(mid);
+    if(L[0].height+L[1].height+34<=availH && !L[0].tooWide && !L[1].tooWide) lo=mid; else hi=mid;
+  }
+  return at(lo);
+}
+
+const GLYPH = {
+  1:'<svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="1.5" y="1.5" width="21" height="13.5" rx="2.5"/><path d="M12 15.5v3M7.5 18.7h9"/></svg>',
+  2:'<svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.5V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9.5"/><path d="M1.5 16.5h21"/><path d="M10 3.4v1.4h4V3.4" stroke-width="1.4"/></svg>'
+};
+
+/* ═════════ rendering: L1 overview ═════════ */
+function buildShell(screen, mon){
+  const notch = mon===2;
+  screen.innerHTML = `${wallpaper('dark')}${wallpaper('light')}
+    <div class="deskwins"></div>
+    <div class="dock glass">${['Zen','Google Chrome','iTerm2','Cursor','T3 Code (Nightly)','Claude','Notion','Slack','Mail','Messages','Spotify','Figma'].map(icon).join('')}</div>
+    <div class="dim"></div>
+    <div class="menubar" style="${notch?'height:37px':''}"><span style="font-size:15px">&#63743;</span><b class="mbapp"></b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span><span class="sp"></span><span class="wsflag"></span><span>▮▮▮ ᯤ</span><span>Sat 28 Nov&nbsp; 9:41</span></div>
+    ${notch?'<div class="notch"></div>':''}
+    <div class="ov"></div>
+    ${mon===1?'<div class="detail"></div><div class="hints glass"></div><div class="sel"></div>':''}`;
+}
+
+function renderScreen(screen, mon, interactive){
+  const m = DATA.monitors[mon], ov = $('.ov',screen);
+  const W = m.w, H = m.h;
+  const vis = interactive ? desk : state.visible[mon];
+  const wins = winsOf(vis);
+  const front = winById(state.top)?.ws===vis ? winById(state.top) : wins.find(w=>!w.floating)||wins[0];
+  $('.mbapp',screen).textContent = front ? shortName(front.app) : 'Finder';
+  $('.wsflag',screen).textContent = vis;
+  $('.deskwins',screen).innerHTML = deskHTML(vis, W, H);
+  screen.classList.toggle('nothumb', !thumbs);
+
+  const top = interactive ? 112 : 118;
+  const bottom = interactive ? 162 : 78;   // main: room for the hint chip, or the demo's HUD and caption
+  const maxA = W-120;
+  /* lower section stays clear of the two mockup panels in the corners */
+  const maxB = interactive ? 1230 : W-120;
+  const secs = solve(mon, W, H-top-bottom, maxA, maxB);
+  const total = secs[0].height+secs[1].height+34;
+  let y = top + Math.max(0,(H-top-bottom-total)/2);
+
+  let html = '';
+  const upper = interactive
+    ? `<span>Type <span class="kc">3</span> <span class="kc">W</span> … to jump &nbsp;·&nbsp; <strong>${state.wins.length} windows</strong> on ${new Set(state.wins.map(w=>w.ws)).size} of 31 workspaces</span>`
+    : `<span><strong>${state.wins.length} windows</strong> · type a key to jump</span>`;
+  html += `<div class="jump glass anim"${notchStyle(mon)}>${upper}</div>`;
+
+  secs.forEach((S,si)=>{
+    const mm = DATA.monitors[S.mon];
+    html += `<div class="sechead plain" style="left:0;width:${W}px;top:${y}px"><span class="rule"></span>${GLYPH[S.mon]}<span class="nm">${mm.name}</span><span class="meta">${mm.kind} · ${S.occ} in use · ${S.empty.length} empty</span>${si===0?'<span class="here">This display</span>':''}<span class="rule"></span></div>`;
+    y += 44;
+    S.rows.forEach((row,ri)=>{
+      const rw = row.reduce((a,c)=>a+c.w,0)+GAP*(row.length-1);
+      let x = Math.round((W-rw)/2);
+      for(const c of row){
+        const list = winsOf(c.ws);
+        const isF = state.focused===c.ws, isV = state.visible[S.mon]===c.ws;
+        const apps = [...new Set(list.map(w=>shortName(w.app)))].map(a=>{
+          const n=list.filter(w=>shortName(w.app)===a).length; return n>1?`${a} ×${n}`:a; }).join(', ');
+        const wide = c.w>290;
+        const badge = (isF||isV)
+          ? `<span class="badge"><i></i>${wide?(isF?'Focused':'On screen'):''}</span>`
+          : (list.length>1?`<span class="badge">${list.length}${wide?' windows':''}</span>`:'');
+        const cy = Math.round(y+(S.rowH[ri]-c.h)/2);
+        html += `<div class="card glass lens anim ${isF?'focused':''}" data-ws="${c.ws}" role="button" aria-label="Workspace ${c.ws}: ${esc(apps)}" style="left:${x}px;top:${cy}px;width:${c.w}px;height:${c.h}px">
+          <div class="head"><span class="key">${c.ws}</span><span class="lbl">${esc(apps)}</span>${badge}${interactive?`<button class="dig" data-dig="${c.ws}" title="Dig into workspace ${c.ws} (space)" aria-label="Show windows of workspace ${c.ws}">⤢</button>`:''}</div>
+          <div class="mini" style="height:${c.th}px">${tilesHTML(c.ws, c.w-2*PAD, c.th, 5)}</div></div>`;
+        x += c.w+GAP;
+      }
+      y += S.rowH[ri]+GAP;
+    });
+    if(S.rows.length) y -= GAP;
+    if(S.rows.length && S.trayH) y += 18;
+    if(S.trayH){
+      const tx = Math.round((W-S.trayW)/2);
+      html += `<div class="tray glass anim" style="left:${tx}px;top:${y}px;width:${S.trayW}px;height:${S.trayH}px"><span class="tlbl">Empty · ${S.empty.length}</span>`;
+      S.empty.forEach((ws,i)=>{
+        const col=i%S.perRow, r=Math.floor(i/S.perRow);
+        const cls = (state.focused===ws?'focused ':'')+(state.visible[S.mon]===ws?'onscreen':'');
+        html += `<div class="pill ${cls}" data-ws="${ws}" role="button" aria-label="Empty workspace ${ws}" style="left:${TRAY_LABEL+TRAY_PAD+col*(PILL_W+PILL_GAP)}px;top:${TRAY_PAD+r*(PILL_H+PILL_GAP)}px;width:${PILL_W}px;height:${PILL_H}px">${ws}</div>`;
+      });
+      html += '</div>';
+      y += S.trayH;
+    }
+    y += 34;
+  });
+  ov.innerHTML = html;
+}
+const notchStyle = mon => mon===2 ? ' style="top:52px"' : '';
+
+const main = $('#main'), inset = $('#inset'), stage = $('#stage');
+buildShell(main,1); buildShell(inset,2);
+const ovEl = $('.ov',main), detailEl = $('.detail',main), ring = $('.sel',main);
+
+/* position relative to an ancestor, in unscaled stage pixels */
+function rectIn(el, root=main){
+  const a=el.getBoundingClientRect(), b=root.getBoundingClientRect(), k=b.width/root.offsetWidth;
+  return {x:(a.left-b.left)/k, y:(a.top-b.top)/k, w:a.width/k, h:a.height/k};
+}
+/* layout rect: unaffected by in-flight transforms (hover lift, springs, the zoom between levels) */
+function layoutRect(el){
+  let x=0,y=0,n=el;
+  while(n && n!==ovEl && n!==detailEl && n!==main){ x+=n.offsetLeft; y+=n.offsetTop; n=n.offsetParent; }
+  return {x,y,w:el.offsetWidth,h:el.offsetHeight};
+}
+/* where an item is heading. L2 windows glide between layouts, so theirs comes from the layout, not the moving element. */
+const finalRect = el => (el.dataset.lwin && detailRects().get(el.dataset.lwin)) || layoutRect(el);
+const wsEl = ws => ovEl.querySelector(`[data-ws="${ws}"]`);
+const winEl = id => ovEl.querySelector(`[data-win="${id}"]`);
+const lwinEl = id => detailEl.querySelector(`[data-lwin="${id}"]`);
+const clamp01 = v => Math.max(0,Math.min(1,v));
+const smooth = (a,b,v) => { const t=clamp01((v-a)/(b-a)); return t*t*(3-2*t); };
+const lerp = (a,b,t) => a+(b-a)*t;
+const lerpRect = (a,b,t) => ({x:lerp(a.x,b.x,t), y:lerp(a.y,b.y,t), w:lerp(a.w,b.w,t), h:lerp(a.h,b.h,t), r:lerp(a.r||0,b.r||0,t)});
+const setRect = (el,r) => Object.assign(el.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});
+
+/* open/closed and L1/L2 state. *Goal is where it is heading, *P where it is now. */
+let openP=1, openGoal=1, detailP=0, detailGoal=0, motion=null, motionId=0, flyers=null, scrub=null;
+let actT, busyAnim=false, pendingSwitch=false;
+const isClosed = ()=>openGoal===0;
+const isL2 = ()=>detailGoal===1;
+
+/* ═════════ rendering: L2 workspace detail ═════════ */
+const PANEL = {x:340, y:118, w:1240, h:680, r:40}, DHEAD=58;
+function screenRect(ws){
+  const m=DATA.monitors[monOf(ws)], h=PANEL.h-DHEAD-12, w=Math.min(PANEL.w-24, h*m.w/m.h);
+  return {x:PANEL.x+(PANEL.w-w)/2, y:PANEL.y+DHEAD, w, h, r:24};
+}
+const appArea = () => ({x:PANEL.x+12, y:PANEL.y+DHEAD, w:PANEL.w-24, h:PANEL.h-DHEAD-12, r:24});
+/* AeroSpace order across all workspaces: workspace order, then tree order within each */
+function windowOrder(ws){
+  const tiles=treeOf(ws).cols.flatMap(col=>col.rows.flat());
+  let next=0;
+  return winsOf(ws).map(w=>w.floating ? w : winById(tiles[next++]));
+}
+const appWins = app => ALL_WS().flatMap(ws=>windowOrder(ws).filter(w=>BUNDLES[w.app]===BUNDLES[app]));
+const detailList = () => (det.app ? appWins(det.app) : windowOrder(det.ws)).map(w=>w.id);
+function detailRects(){
+  const out=new Map(), G=10;
+  if(det.app){
+    /* A: every window of one app, whichever workspace it is on */
+    const list=appWins(det.app), A=appArea(), n=list.length;
+    const cols = n<=3 ? Math.max(1,n) : Math.ceil(n/2), rows = Math.ceil(n/cols)||1, g=18;
+    const cw=Math.min(640,(A.w-g*(cols+1))/cols), ch=Math.min(cw/1.12,(A.h-g*(rows+1))/rows);
+    const top=A.y+(A.h-rows*ch-(rows-1)*g)/2;
+    list.forEach((w,i)=>{
+      const r=Math.floor(i/cols), inRow=Math.min(cols,n-r*cols), left=A.x+(A.w-inRow*cw-(inRow-1)*g)/2;
+      out.set(w.id,{x:left+(i%cols)*(cw+g), y:top+r*(ch+g), w:cw, h:ch, z:1});
+    });
+  } else {
+    const S=screenRect(det.ws);
+    for(const [id,{r:[x,y,w,h],z}] of framesOf(det.ws, det.win))
+      out.set(id,{x:S.x+x*(S.w-G)+G, y:S.y+y*(S.h-G)+G, w:w*(S.w-G)-G, h:h*(S.h-G)-G, z});
+  }
+  return out;
+}
+const bigZoom = w => Math.max(1.25, Math.min(2.1, w/400));
+function layoutLabel(w){
+  if(w.fs) return 'fullscreen';
+  if(w.floating) return 'floating';
+  const T=treeOf(w.ws), dir=T.orient==='h'?'horizontal':'vertical';
+  if(T.mode==='accordion') return `accordion · ${dir}`;
+  return T.cols.some(c=>c.rows.some(r=>r.includes(w.id)&&r.length>1)) ? 'tiled · joined (nested split)' : `tiled · ${dir}`;
+}
+function railHTML(){
+  const list=ALL_WS().filter(ws=>winsOf(ws).length), n=list.length, cw=Math.max(74, Math.min(104, Math.floor((1700-(n-1)*8)/Math.max(1,n))));
+  const width=n*(cw+8)+112;
+  const chips=list.map(ws=>{
+    const f=framesOf(ws), mw=cw-29, mh=44;
+    const tiles=winsOf(ws).map(w=>{
+      const {r:[x,y,fw,fh],z}=f.get(w.id), c=appMeta(w.app).c;
+      return `<i style="left:${x*mw+1}px;top:${y*mh+1}px;width:${Math.max(4,fw*mw-2)}px;height:${Math.max(4,fh*mh-2)}px;z-index:${Math.round(z)};background:linear-gradient(160deg,${c[0]},${c[1]})"></i>`;
+    }).join('');
+    return `<div class="rchip ${ws===det.ws&&!det.app?'cur':''}" data-rail="${ws}" role="button" aria-label="Workspace ${ws}" style="width:${cw}px"><b>${ws}</b><span class="rmini">${tiles}</span></div>`;
+  }).join('');
+  return `<div class="rail glass anim ${det.pick?'pick':''}" style="left:${(1920-width)/2}px;width:${width}px"><span class="rlbl">Send to<br>drag · ⇧key</span>${chips}</div>`;
+}
+function headHTML(){
+  const list=detailList().map(winById), mm=DATA.monitors[monOf(det.ws)];
+  const apps=[...new Set(list.map(w=>w.app))];
+  const groups=apps.map(a=>{
+    const n=list.filter(w=>w.app===a).length;
+    return `<span class="group" data-group="${esc(a)}">${icon(a)}${esc(shortName(a))}<span class="n">${n}</span></span>`;
+  }).join('');
+  const T=treeOf(det.ws), spaces=new Set(list.map(w=>w.ws)).size;
+  const title = det.app ? `All ${shortName(det.app)} windows` : `Workspace ${det.ws}`;
+  const meta = det.app ? `same app across ${spaces} workspace${spaces===1?'':'s'} · A returns to ${det.ws}`
+    : `${list.length} window${list.length===1?'':'s'} · ${mm.name} · ${T.mode==='accordion'?'accordion':'tiles'}`;
+  return `<div class="dhead">${det.app?icon(det.app).replace('class="ico"','class="ico" data-big'):`<span class="key ${state.focused===det.ws?'focused':''}">${det.ws}</span>`}<span class="ttl">${esc(title)}</span><span class="meta">${esc(meta)}</span><span class="sp"></span><span class="groups">${groups}</span><button class="back" data-back>‹ All workspaces</button></div>`;
+}
+function lwinHTML(w, r){
+  return `<div class="lwin anim ${w.floating?'floating':''}" data-lwin="${w.id}" title="${esc(w.app+' — '+w.title)}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;z-index:${Math.round(r.z)}">
+    <div class="zoom" style="${zoomStyle(r.w,r.h,bigZoom(r.w))}">${fake(w)}</div><div class="fallback">${icon(w.app)}<span>${esc(w.title)}</span></div>
+    <div class="chip">${icon(w.app)}<span>${esc(w.title)}</span></div><div class="wtags">${winTags(w)}</div>${det.app?`<span class="wskey">ws ${w.ws}</span>`:''}</div>`;
+}
+const kc = (act,arg,label) => `<button class="kc" data-act="${act}" data-arg="${arg}">${label}</button>`;
+function actsHTML(){
+  const hjkl = (act,pre) => ['left','down','up','right'].map((d,i)=>kc(act,d,pre+'HJKL'[i])).join('');
+  const one = (act,key,label,cls='') => `<div class="act ${cls}" role="button" data-act="${act}" data-name="${act}"><span class="ks"><span class="kc">${key}</span></span>${label}</div>`;
+  const many = (name,keys,label) => `<div class="act" data-name="${name}"><span class="ks">${keys}</span>${label}</div>`;
+  return one('focus','↩','Focus · go','go')+many('move',hjkl('move','⇧'),'Move')+many('join',hjkl('join','⌃'),'Join')
+    +one('pick','⇧ key','Send to…')+one('monitor','⇧⇥','Other display')+one('baf','⇥','Back-and-forth')
+    +many('tiles',kc('tiles','','/')+kc('accordion','',','),'Tiles ↔ accordion')+one('float','F','Float ↔ tile')+one('fs','⇧F','Fullscreen')
+    +many('resize',kc('resize','-1','−')+kc('resize','1','='),'Resize')+one('close','⌫','Close ×2')+one('cycle','A','App’s windows');
+}
+function infoHTML(){
+  const w=winById(det.win);
+  if(!w) return `<div class="tx"><span class="app">Workspace ${det.ws} is empty</span><span class="st">Return switches to this workspace</span></div>`;
+  return `${icon(w.app)}<div class="tx"><span class="app">${esc(shortName(w.app))} ${winTags(w)}</span><span class="bid">${BUNDLES[w.app]||w.app}</span><span class="st">ws ${w.ws} · <strong>${layoutLabel(w)}</strong> · ${esc(w.title)}</span></div>`;
+}
+
+/* (re)build the L2 layer for `det`. With flip, windows glide from where they were. */
+function renderDetail({flip=false}={}){
+  if(!detailGoal && !detailP){ detailEl.innerHTML=''; return; }
+  const old=new Map();
+  if(flip && !instant()) detailEl.querySelectorAll('[data-lwin]').forEach(e=>old.set(e.dataset.lwin,layoutRect(e)));
+  if(det.app && !appWins(det.app).length) det.app=null;
+  const list=detailList();
+  if(!list.includes(det.win)) det.win=list[0]||null;
+  const rects=detailRects(), S=det.app?appArea():screenRect(det.ws);
+  const empty = list.length ? '' : `<div class="dempty">Workspace ${det.ws} has no windows.</div>`;
+  detailEl.innerHTML = railHTML()
+    +`<div class="dpanel glass lens anim" style="left:${PANEL.x}px;top:${PANEL.y}px;width:${PANEL.w}px;height:${PANEL.h}px">${headHTML()}</div>`
+    +`<div class="dscreen anim" style="left:${S.x}px;top:${S.y}px;width:${S.w}px;height:${S.h}px">${empty}</div>`
+    +list.map(id=>lwinHTML(winById(id), rects.get(id))).join('')
+    +`<div class="abar glass anim"><div class="ainfo"></div><div class="acts">${actsHTML()}</div></div>`;
+  updateDetailSel();
+  if(flip && !instant() && detailP===1) detailEl.querySelectorAll('[data-lwin]').forEach(e=>{
+    const n=layoutRect(e), chip=detailEl.querySelector(`[data-rail="${winById(e.dataset.lwin).ws}"]`);
+    const o=old.get(e.dataset.lwin) || (chip && layoutRect(chip));
+    if(!o || Math.abs(o.x-n.x)+Math.abs(o.y-n.y)+Math.abs(o.w-n.w)+Math.abs(o.h-n.h)<2) return;
+    const px=r=>({left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});
+    e.animate([px(o),px(n)],{duration:520,easing:SOFT});
+  });
+  if(detailP>0 && detailP!==1) applyDetail(detailP);
+}
+/* everything that depends only on which window is selected */
+function updateDetailSel(){
+  const w=winById(det.win);
+  const rects=detailRects(), mine=w && rects.get(w.id);
+  detailEl.querySelectorAll('[data-lwin]').forEach(e=>{
+    const o=winById(e.dataset.lwin), r=rects.get(o.id);
+    e.style.zIndex=Math.round(r.z);
+    e.classList.toggle('sib', !det.app && !!w && o.id!==w.id && o.app===w.app);
+    /* a floating window over the selected tile turns see-through, so the tile stays readable */
+    const covers = !det.app && w && !w.floating && !w.fs && o.floating && !o.fs && r.x<mine.x+mine.w && r.x+r.w>mine.x && r.y<mine.y+mine.h && r.y+r.h>mine.y;
+    e.classList.toggle('peek', !!covers);
+    e.querySelector('.confirm')?.remove();
+    if(det.armed===o.id) e.insertAdjacentHTML('beforeend','<div class="confirm">Press ⌫ again to close this window<br>(any other key keeps it)</div>');
+  });
+  detailEl.querySelectorAll('.group').forEach(g=>g.classList.toggle('on', !!w && g.dataset.group===w.app));
+  const info=$('.ainfo',detailEl); if(info) info.innerHTML=infoHTML();
+  if(isL2()) updateHints();
+}
+
+function updateHints(){
+  const k=s=>`<span class="kc">${s}</span>`;
+  $('.hints',main).innerHTML = (isL2()
+    ? [det.app?'App windows':'Workspace '+det.ws, '← → select window', k('space')+'or swipe ↓ to go back', k('↩')+'or tap to focus', 'drag to a workspace to send']
+    : ['Overview', '← → select workspace', k('space')+'or swipe ↑ for windows', k('↩')+'or tap to go', k('esc')+'or swipe ↓ to close']
+  ).map(s=>`<span>${s}</span>`).join('');
+}
+
+/* ═════════ selection ring ═════════ */
+const targetEl = () => isL2() ? (lwinEl(det.win) || $('.dpanel',detailEl)) : wsEl(sel.ws);
+function ringSpec(el){
+  const r=finalRect(el), c=el.classList;
+  const [out,rad] = c.contains('lwin') ? [4,19] : c.contains('pill') ? [3,19] : c.contains('dpanel') ? [5,45] : [5,35];
+  return {x:r.x-out, y:r.y-out, w:r.w+out*2, h:r.h+out*2, r:rad};
+}
+function drawRing(s){
+  ring.style.width=s.w+'px'; ring.style.height=s.h+'px';
+  ring.style.transform=`translate(${s.x}px,${s.y}px)`; ring.style.borderRadius=s.r+'px';
+}
+function placeRing(snap){
+  const el=targetEl(); if(!el) return;
+  snap = snap || instant();
+  ring.classList.remove('liquid'); ring.style.removeProperty('--m');
+  if(snap) ring.classList.add('snap');
+  drawRing(ringSpec(el));
+  if(snap){ ring.offsetWidth; ring.classList.remove('snap'); }
+}
+/* the ring between two items: its leading edge runs ahead and its trailing edge drags, like a drop of liquid.
+   Long hops stretch less, so the ring never swallows half the screen. */
+function liquidRect(a,b,t){
+  const dx=(b.x+b.w/2)-(a.x+a.w/2), dy=(b.y+b.h/2)-(a.y+a.h/2), dist=Math.hypot(dx,dy);
+  const s=Math.max(.2,Math.min(1,380/(dist||1)));
+  const lead=t+((1-Math.pow(1-t,2.3))-t)*s, trail=t+(Math.pow(t,2.3)-t)*s;
+  const axis=(a0,a1,b0,b1,d)=> d>1 ? [lerp(a0,b0,trail),lerp(a1,b1,lead)] : d<-1 ? [lerp(a0,b0,lead),lerp(a1,b1,trail)] : [lerp(a0,b0,t),lerp(a1,b1,t)];
+  let [L,R]=axis(a.x,a.x+a.w,b.x,b.x+b.w,dx), [T,B]=axis(a.y,a.y+a.h,b.y,b.y+b.h,dy);
+  const m=Math.sin(Math.PI*t);   // pinch across the direction of travel
+  if(Math.abs(dx)>=Math.abs(dy)){ const q=(B-T)*.055*m; T+=q; B-=q; } else { const q=(R-L)*.055*m; L+=q; R-=q; }
+  const drop=clamp01((dist-320)/520)*.62*m;
+  const w=(R-L)*(1-drop), h=(B-T)*(1-drop);
+  return {x:L+(R-L-w)/2, y:T+(B-T-h)/2, w, h, r:lerp(lerp(a.r,b.r,t)+16*m, Math.min(w,h)/2, drop), m};
+}
+
+/* ═════════ scrub: 4F ← → moves the selection, following the fingers. x is a fractional item index. ═════════ */
+function scrubItems(first){
+  if(isL2()) return detailList();
+  return [first,3-first].flatMap(monitor=>{
+    const workspaces=DATA.workspaces[monitor];
+    return [...workspaces.filter(ws=>winsOf(ws).length), ...workspaces.filter(ws=>!winsOf(ws).length)];
+  });
+}
+const itemEl = it => isL2() ? lwinEl(it) : wsEl(it);
+const curItem = () => isL2() ? det.win : sel.ws;
+function selectItem(it){
+  if(isL2()){ det.win=it; det.armed=null; updateDetailSel(); }
+  else sel={ws:it};
+}
+/* a small pulse as the selection crosses onto an item, standing in for the haptic tick */
+function bump(el){
+  if(!el||instant()) return;
+  el.animate([{scale:'1'},{scale:el.classList.contains('lwin')?'1.022':'1.045'},{scale:'1'}],{duration:260,easing:'ease-out'});
+}
+function scrubBegin(first=1){
+  const last=scrub?.x;
+  stopMotion();
+  const items=scrubItems(first); if(!items.length) return null;
+  const at=last!=null && scrub.items.every((item,i)=>item===items[i]) ? last : Math.max(0,items.indexOf(curItem()));
+  scrub={items, specs:items.map(it=>ringSpec(itemEl(it))), x:at, from:at, near:items.indexOf(curItem())};
+  return scrub;
+}
+function scrubTo(x){
+  if(!scrub) return;
+  const {specs,items}=scrub, max=items.length-1;
+  scrub.x=x;
+  let spec;
+  if(x<0||x>max){
+    /* rubber band: past either end the ring stretches a little and resists */
+    const end=x<0?0:max, over=Math.abs(x-end), pull=70*(1-1/(1+over*1.4)), a=specs[end], dir=x<0?-1:1;
+    spec={x:a.x+(dir<0?-pull:pull*.25), y:a.y+pull*.12, w:a.w+pull*.75, h:a.h-pull*.24, r:a.r+pull*.25, m:Math.min(1,over)};
+  } else {
+    const i=Math.min(Math.floor(x),Math.max(0,max-1)), f=x-i;
+    const t=clamp01(f-Math.sin(2*Math.PI*f)*.11);   // magnetism: lingers on items, hurries between them
+    spec = max===0 ? {...specs[0],m:0} : liquidRect(specs[i],specs[i+1],t);
+  }
+  ring.classList.add('liquid'); ring.style.setProperty('--m',(spec.m||0).toFixed(3));
+  drawRing(spec);
+  const near=Math.max(0,Math.min(max,Math.round(x)));
+  if(near!==scrub.near){ scrub.near=near; selectItem(items[near]); bump(itemEl(items[near])); }
+}
+/* lift the fingers: spring onto the nearest item (flick = ±1 carries one further) */
+async function scrubRelease({k=null, flick=0}={}){
+  if(!scrub) return;
+  const s=scrub, goal=Math.max(0,Math.min(s.items.length-1,Math.round(s.x)+flick));
+  const done = await spring('scrub', s.x, goal, scrubTo, {k, stiff:300, damp:28});
+  if(!done) return;
+  scrubTo(goal); scrub=null; placeRing(true);
+}
+
+function render({flip=false}={}){
+  removeFlyers();   // their target cards are about to be rebuilt
+  scrub=null;
+  if(instant()) flip=false;
+  const old = new Map();
+  if(flip && !isL2()) ovEl.querySelectorAll('[data-ws]').forEach(e=>old.set(e.dataset.ws,{r:layoutRect(e),pill:e.classList.contains('pill')}));
+  renderScreen(main,1,true);
+  renderScreen(inset,2,false);
+  renderDetail({flip});
+  if(isL2() && detailP===1) ovEl.style.visibility='hidden';
+  updateHints();
+  placeRing(!ring.style.width);
+  if(old.size) ovEl.querySelectorAll('[data-ws]').forEach(e=>{
+    const o=old.get(e.dataset.ws); if(!o) return;
+    const n=layoutRect(e), sx=o.r.w/n.w, sy=o.r.h/n.h;
+    const dx=o.r.x+o.r.w/2-(n.x+n.w/2), dy=o.r.y+o.r.h/2-(n.y+n.h/2);
+    if(Math.abs(dx)+Math.abs(dy)+Math.abs(o.r.w-n.w)<2) return;
+    const morph = o.pill!==e.classList.contains('pill');
+    e.animate([{transform:`translate(${dx}px,${dy}px) scale(${morph?Math.max(.3,Math.min(sx,2.2)):sx},${morph?Math.max(.3,Math.min(sy,2.2)):sy})`},{transform:'none'}],{duration:520,easing:SOFT});
+  });
+  if(openP>0 && openP<1) applyProgress(openP);
+}
+
+/* ═════════ feedback ═════════ */
+let toastT;
+function toast(msg){
+  if(instant()) return;
+  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1700);
+}
+
+/* ═════════ Closed ↔ L1, driven by progress: 0 = desktop, 1 = overview (a little over 1 = spring overshoot) ═════════ */
+function removeFlyers(){
+  flyers?.forEach(f=>{ f.el.remove(); if(f.target) f.target.style.visibility=''; });
+  flyers=null;
+}
+/* the desktop's own windows, lifted onto a layer so they can travel to (or from) their place in L1 or L2 */
+function buildFlyers(){
+  const list = thumbs ? winsOf(desk) : [], f = framesOf(desk, state.top);
+  flyers = [];
+  for(const w of list){
+    const target = isL2() ? lwinEl(w.id) : winEl(w.id); if(!target) continue;
+    const el=document.createElement('div'); el.className='flyer';
+    el.innerHTML=`<div class="zoom">${fake(w)}</div><div class="chip">${icon(w.app)}<span>${esc(w.title)}</span></div>`;
+    const u=f.get(w.id);
+    el.style.zIndex=6+Math.round(u.z/10);
+    main.appendChild(el);
+    flyers.push({el, target, from:deskRect(u.r,1920,1080), to:layoutRect(target), z:isL2()?bigZoom(target.offsetWidth):1});
+    target.style.visibility='hidden';
+  }
+}
+function applyProgress(p){
+  openP=p;
+  const q=clamp01(p), over=Math.max(0,p-1);
+  main.classList.add('scrubbing'); main.classList.remove('closed');
+  if(!flyers) buildFlyers();
+  const t=1-Math.pow(1-q,1.8);   // the window makes way early, so even a short peek shows what's behind it
+  for(const f of flyers){
+    const r=lerpRect(f.from,f.to,t);
+    setRect(f.el,r);
+    f.el.firstElementChild.style.cssText=zoomStyle(r.w,r.h,lerp(DESK_Z,f.z,t));
+    f.el.lastElementChild.style.opacity=smooth(.72,1,q);
+  }
+  const dim=$('.dim',main), blur=`blur(${5*q}px) saturate(${1+.15*q})`;
+  dim.style.opacity=q; dim.style.backdropFilter=blur; dim.style.webkitBackdropFilter=blur;
+  const dw=$('.deskwins',main);
+  dw.style.transform=`scale(${1-.045*q})`;
+  dw.style.opacity=flyers.length ? .16*smooth(.7,1,q) : 1-.84*q;   // ends on the faint desktop behind the glass
+  $('.dock',main).style.transform=`translate(-50%,${130*q}px)`;
+  /* the whole overview grows out of a point just below centre, fading in a little later toward the bottom */
+  const back=(1-q)*.2 - over*.22;
+  (isL2()?detailEl:ovEl).querySelectorAll('.anim,.plain').forEach(el=>{
+    const full = el.matches('.jump,.sechead,.rail,.abar');
+    const cx = full ? 960 : el.offsetLeft+el.offsetWidth/2, cy = el.offsetTop+el.offsetHeight/2;
+    const d = .16*clamp01(cy/1080);
+    el.style.opacity = el.classList.contains('plain') ? smooth(.4,.95,q) : smooth(d*.35,d+.45,q);
+    el.style.scale = 1-back;
+    el.style.translate = `${(960-cx)*back}px ${(600-cy)*back}px`;
+  });
+  $('.hints',main).style.opacity=smooth(.5,1,q);
+  ring.style.opacity=smooth(.94,1,q);
+}
+/* rest exactly at 0 or 1: drop every inline style so the stylesheet (and hover) take over */
+function settleEnd(v){
+  openP=openGoal=v;
+  main.classList.add('scrubbing');
+  removeFlyers();
+  if(v===0 && (detailP||detailGoal)) settleDetail(0);   // closing from L2 forgets the level
+  main.classList.toggle('closed', v===0);
+  [$('.dim',main),$('.deskwins',main),$('.dock',main)].forEach(e=>e.removeAttribute('style'));
+  main.querySelectorAll('.ov .anim,.ov .plain,.detail .anim').forEach(e=>{ e.style.opacity=''; e.style.scale=''; e.style.translate=''; });
+  $('.hints',main).style.opacity=''; ring.style.opacity='';
+  void main.offsetWidth;
+  main.classList.remove('scrubbing');
+}
+function setOpenProgress(p){
+  if(p<=0) settleEnd(0); else if(p===1) settleEnd(1); else applyProgress(p);
+}
+
+/* ═════════ L1 ↔ L2, driven by progress: 0 = all workspaces, 1 = workspace detail ═════════ */
+/* The selected card grows into the panel, its tiles into large windows; the rest of L1 recedes around it. */
+function beginDetail(ws=sel.ws){
+  if($('.dpanel',detailEl) && det.ws===ws) return;
+  const keep=detailGoal; detailGoal=1;
+  det={ws, win:winsOf(ws)[0]?.id||null, app:null, armed:null, pick:false};
+  renderDetail(); detailGoal=keep;
+}
+function applyDetail(p){
+  detailP=p;
+  const q=clamp01(p), t=q+Math.max(0,p-1)*.25 - Math.max(0,-p)*.25;
+  const card=wsEl(det.ws), panel=$('.dpanel',detailEl); if(!card||!panel) return;
+  main.classList.add('scrubbing');
+  stage.classList.toggle('l2', q>.5);
+  const cr={...layoutRect(card), r:card.classList.contains('pill')?16:30};
+  ovEl.querySelectorAll('[data-ws]').forEach(e=>e.style.visibility = e===card?'hidden':'');
+  ovEl.style.transformOrigin=`${cr.x+cr.w/2}px ${cr.y+cr.h/2}px`;
+  ovEl.style.transform=`scale(${1+.14*q})`;
+  ovEl.style.opacity=1-smooth(0,.62,q);
+  ovEl.style.visibility=q>=1?'hidden':'';
+  const pr=lerpRect(cr,PANEL,t); setRect(panel,pr); panel.style.borderRadius=pr.r+'px';
+  $('.dhead',panel).style.opacity=smooth(.3,.85,q);
+  const mini=card.querySelector('.mini');
+  const sr=lerpRect(mini?{...layoutRect(mini),r:20}:cr, det.app?appArea():screenRect(det.ws), t);
+  const screen=$('.dscreen',detailEl); setRect(screen,sr); screen.style.borderRadius=sr.r+'px'; screen.style.opacity=mini?1:smooth(.2,.8,q);
+  const rects=detailRects();
+  detailEl.querySelectorAll('[data-lwin]').forEach(e=>{
+    /* each window travels from its own tile, even one A brought in from another workspace */
+    const src=winEl(e.dataset.lwin), to=rects.get(e.dataset.lwin);
+    const r=lerpRect(src?layoutRect(src):cr, to, t);
+    setRect(e,r);
+    e.firstElementChild.style.cssText=zoomStyle(r.w,r.h,lerp(1,bigZoom(to.w),q));
+    e.querySelectorAll(':scope>.chip,:scope>.wtags,:scope>.wskey').forEach(c=>c.style.opacity=smooth(.5,.95,q));
+  });
+  const rail=$('.rail',detailEl), bar=$('.abar',detailEl);
+  rail.style.opacity=smooth(.4,.95,q); rail.style.translate=`0 ${-34*(1-q)}px`;
+  bar.style.opacity=smooth(.45,1,q); bar.style.translate=`0 ${60*(1-q)}px`;
+  const tw=winById(det.win)?.ws===det.ws ? rects.get(det.win) : null;   // else the ring stays with the panel
+  const end = tw ? {x:tw.x-4,y:tw.y-4,w:tw.w+8,h:tw.h+8,r:19} : {x:PANEL.x-5,y:PANEL.y-5,w:PANEL.w+10,h:PANEL.h+10,r:45};
+  ring.classList.add('liquid'); ring.style.setProperty('--m',(Math.sin(Math.PI*q)*.35).toFixed(3));
+  drawRing(lerpRect({x:cr.x-5,y:cr.y-5,w:cr.w+10,h:cr.h+10,r:cr.r+5}, end, t));
+}
+function settleDetail(v){
+  detailP=detailGoal=v;
+  main.classList.add('scrubbing');
+  ovEl.removeAttribute('style');
+  ovEl.querySelectorAll('[data-ws]').forEach(e=>e.style.visibility='');
+  stage.classList.toggle('l2', v===1);
+  if(v===1){ renderDetail(); ovEl.style.visibility='hidden'; ovEl.style.opacity=0; }
+  else { det.app=null; det.armed=null; det.pick=false; detailEl.innerHTML=''; }
+  updateHints();
+  placeRing(true);
+  void main.offsetWidth;
+  main.classList.remove('scrubbing');
+}
+function setDetailProgress(p){
+  if(p<=0){ settleDetail(0); return; }
+  beginDetail();
+  if(p===1) settleDetail(1); else applyDetail(p);
+}
+
+/* ═════════ springs ═════════ */
+function stopMotion(){ motionId++; motion=null; }
+/* With a DemoKit `k` a spring runs on the kit's clock, so it pauses, aborts and fast-forwards with the demo.
+   Resolves false if something else took over. */
+async function spring(kind, from, goal, apply, {k=null, v=0, stiff=190, damp=21, floor=false}={}){
+  stopMotion();
+  const mine=motionId;
+  if(k?.fast || instant()) return true;
+  motion=kind;
+  let x=from, last=performance.now(), age=0;
+  while(age<1.6){
+    if(k) await k.wait(1); else await new Promise(requestAnimationFrame);
+    if(mine!==motionId) return false;
+    const now=performance.now(), dt=Math.max(0,Math.min(.034,(now-last)/1000)); last=now; age+=dt;
+    for(let i=0;i<4;i++){ v+=(-stiff*(x-goal)-damp*v)*dt/4; x+=v*dt/4; }
+    if(Math.abs(x-goal)<.003 && Math.abs(v)<.05) break;
+    if(floor && x<=.003) break;
+    apply(x);
+  }
+  motion=null;
+  return true;
+}
+async function springTo(goal, opts={}){
+  openGoal=goal;
+  if(!await spring('open', openP, goal, applyProgress, {...opts, floor:goal===0})) return false;
+  settleEnd(goal);
+  return true;
+}
+async function springDetail(goal, opts={}){
+  detailGoal=goal; updateHints();
+  if(!await spring('detail', detailP, goal, applyDetail, {...opts, stiff:210, damp:24, floor:goal===0})) return false;
+  settleDetail(goal);
+  return true;
+}
+
+/* ═════════ levels and commits ═════════ */
+function closeOverview(){ scrub=null; det.armed=null; springTo(0); }
+function openOverview(){
+  if(actT) return;   // a switch is still flashing; it closes the overview itself
+  busyAnim=false;
+  if(detailP||detailGoal) settleDetail(0);
+  sel={ws:state.focused}; placeRing(true);
+  springTo(1);
+}
+function digIn(ws=sel.ws){
+  if(isClosed()||busyAnim||isL2()) return;
+  scrub=null; sel={ws}; placeRing(true);
+  beginDetail(ws);
+  springDetail(1);
+}
+function backOut(){
+  if(isClosed()||busyAnim||!isL2()) return;
+  scrub=null; det.armed=null; det.pick=false;
+  detailEl.querySelectorAll('.confirm').forEach(e=>e.remove());
+  sel={ws:det.ws};   // the selection survives the trip back
+  springDetail(0);
+}
+/* look at another workspace without leaving L2 (workspace key, or a click on the top row) */
+function showDetail(ws){
+  det={ws, win:winsOf(ws)[0]?.id||null, app:null, armed:null, pick:false};
+  sel={ws};
+  renderDetail(); placeRing();
+}
+
+let switchMsg='';
+/* GO: the only thing that switches workspaces (4F tap, Return, click, Tab) */
+function activate(ws, winId){
+  if(busyAnim||isClosed()) return;
+  busyAnim=true; scrub=null;
+  if(isL2()){
+    const view = det.app || det.ws!==ws;
+    if(view){ det={ws, win:winId||null, app:null, armed:null, pick:false}; renderDetail({flip:true}); }
+    else if(winId){ det.win=winId; updateDetailSel(); }
+    sel={ws};
+  } else sel={ws};
+  placeRing();
+  const el = (winId && (isL2()?lwinEl(winId):winEl(winId))) || (isL2()?$('.dpanel',detailEl):wsEl(ws));
+  if(!instant() && el){
+    const r = finalRect(el);
+    const f = document.createElement('div'); f.className='flash';
+    setRect(f,r);
+    main.appendChild(f);
+    f.animate([{opacity:0},{opacity:.75,offset:.3},{opacity:0,transform:'scale(1.1)'}],{duration:420,easing:'ease-out'}).onfinish=()=>f.remove();
+  }
+  const mon = monOf(ws);
+  if(state.focused!==ws) state.previous=state.focused;
+  state.visible[mon]=ws; state.focused=ws; state.top=winId||null;
+  desk=ws;
+  const w = winId && winById(winId);
+  switchMsg = w ? `Focused ${shortName(w.app)} on workspace ${ws}` : `Switched to workspace ${ws}${mon===2?' on the built-in display':''}`;
+  openGoal=0;
+  if(demoOn()){ pendingSwitch=true; return; }   // the storyboard runs finishSwitch() on its own clock
+  actT=setTimeout(async ()=>{
+    actT=0;
+    render();
+    if(!await springTo(0)) return;
+    busyAnim=false; toast(switchMsg);
+  },220);
+}
+/* demo half of activate(): close into the chosen workspace's desktop */
+async function finishSwitch(k){
+  await k.wait(220);
+  pendingSwitch=false;
+  render();
+  await springTo(0,{k});
+  busyAnim=false;
+}
+
+/* ═════════ window actions (the L2 action bar; natively `aerospace … --window-id`) ═════════ */
+function moveWindow(id, ws){
+  const w = winById(id); if(!w) return false;
+  if(w.ws===ws) return false;
+  const from=w.ws;
+  const source = isL2() ? lwinEl(id) : null, sourceRect = source && layoutRect(source);
+  const ghost = source && !instant() ? source.cloneNode(true) : null;
+  const order=detailList(), at=order.indexOf(id);
+  state.wins.splice(state.wins.indexOf(w),1); w.ws=ws; w.fs=false; state.wins.push(w);
+  if(isL2()){
+    /* in a workspace view the selection stays here, on the neighbour; in the app view it follows the window */
+    if(!det.app && det.win===id) det.win = order.filter(x=>x!==id)[Math.max(0,at-1)]||null;
+    if(ws===det.ws && !det.app) det.win=id;
+    det.pick=false;
+  } else sel={ws};
+  render({flip:true});
+  if(isL2()){
+    const chip=detailEl.querySelector(`[data-rail="${ws}"]`);
+    if(chip && ghost){
+      const a=sourceRect, b=layoutRect(chip);
+      ghost.className='lwin fly'; ghost.removeAttribute('data-lwin'); ghost.querySelector('.confirm')?.remove();
+      setRect(ghost,a); ghost.style.transformOrigin='0 0'; ghost.style.zIndex=20;
+      main.appendChild(ghost);
+      const at2=(f,sc,lift=0)=>`translate(${(b.x+24-a.x)*f}px,${(b.y+6-a.y)*f-lift}px) scale(${lerp(1,(b.w-29)/a.w,sc)},${lerp(1,44/a.h,sc)})`;
+      ghost.animate([{transform:'none'},{transform:at2(.5,.72,26),offset:.5},{transform:at2(1,1),opacity:.9}],{duration:900,easing:'cubic-bezier(.45,.05,.25,1)'}).onfinish=()=>{
+        ghost.remove();
+        const c=detailEl.querySelector(`[data-rail="${ws}"]`);
+        c?.classList.add('got'); setTimeout(()=>c?.classList.remove('got'),650);
+      };
+    }
+  } else {
+    const el = winEl(id);
+    if(el && !instant()) el.animate([{transform:'scale(.6)',filter:'brightness(1.8)'},{transform:'none',filter:'none'}],{duration:520,easing:SOFT});
+  }
+  toast(`Sent ${shortName(w.app)} · ${from} → ${ws}`);
+  return true;
+}
+
+const STEP = {left:[-1,0], right:[1,0], up:[0,-1], down:[0,1]};
+const TURN = {left:'up', up:'left', right:'down', down:'right'};   // a vertical container is the horizontal one transposed
+function locate(T,id){
+  for(let c=0;c<T.cols.length;c++) for(let r=0;r<T.cols[c].rows.length;r++){ const i=T.cols[c].rows[r].indexOf(id); if(i>=0) return {c,r,i}; }
+  return null;
+}
+function takeOut(T,at){
+  const row=T.cols[at.c].rows[at.r]; row.splice(at.i,1);
+  if(!row.length) T.cols[at.c].rows.splice(at.r,1);
+}
+function treeMove(T,id,dir){
+  const [dx,dy]=STEP[T.orient==='v'?TURN[dir]:dir], at=locate(T,id), col=T.cols[at.c], row=col.rows[at.r];
+  if(dx){
+    if(col.rows.length>1 || row.length>1){ takeOut(T,at); T.cols.splice(at.c+(dx>0?1:0),0,{w:1,rows:[[id]]}); }
+    else { const j=at.c+dx; if(!T.cols[j]) return false; [T.cols[at.c],T.cols[j]]=[T.cols[j],T.cols[at.c]]; }
+  } else {
+    const j=at.r+dy;
+    if(col.rows[j]) [col.rows[at.r],col.rows[j]]=[col.rows[j],col.rows[at.r]];
+    else if(row.length>1){ takeOut(T,at); col.rows.splice(dy<0?at.r:at.r+1,0,[id]); }
+    else return false;
+  }
+  T.cols=T.cols.filter(c=>c.rows.length); return true;
+}
+function treeJoin(T,id,dir){
+  const [dx,dy]=STEP[T.orient==='v'?TURN[dir]:dir], at=locate(T,id), col=T.cols[at.c];
+  if(dx){
+    const dest=T.cols[at.c+dx]; if(!dest) return false;
+    takeOut(T,at); dest.rows.push([id]);
+  } else {
+    const dest=col.rows[at.r+dy]; if(!dest) return false;
+    takeOut(T,at); dest.push(id);
+  }
+  T.cols=T.cols.filter(c=>c.rows.length); return true;
+}
+
+/* light up the action bar button that just ran */
+function fired(name){
+  if(instant()) return;
+  const b=detailEl.querySelector(`.act[data-name="${name}"]`); if(!b) return;
+  b.classList.add('fired'); clearTimeout(b._t); b._t=setTimeout(()=>b.classList.remove('fired'),800);
+}
+function act(name, arg){
+  if(!isL2()||isClosed()||busyAnim) return;
+  scrub=null;
+  const w=winById(det.win);
+  if(name!=='close' && det.armed){ det.armed=null; updateDetailSel(); }
+  if(name==='baf'){ fired(name); activate(state.previous); return; }
+  if(name==='cycle'){
+    if(det.app){ det.app=null; if(winById(det.win)?.ws!==det.ws) det.win=det.back; }
+    else if(w){ det.app=w.app; det.back=w.id; }
+    else { toast('No window to cycle'); return; }
+    det.pick=false; renderDetail({flip:true}); placeRing(); fired(name);
+    return;
+  }
+  if(name==='focus'){ activate(w?.ws||det.ws, w?.id); return; }
+  if(!w){ toast('No window selected'); return; }
+  if(name==='pick'){
+    det.pick=!det.pick; $('.rail',detailEl).classList.toggle('pick',det.pick); fired(name);
+    if(det.pick) toast('Choose a workspace: click one in the top row, or press its key');
+    return;
+  }
+  if(name==='send'){ if(moveWindow(w.id,arg)) fired('pick'); else if(w.ws===arg) toast(`Already on workspace ${arg}`); return; }
+  if(name==='monitor'){ if(moveWindow(w.id, state.visible[3-monOf(w.ws)])) fired(name); return; }
+  if(name==='close'){
+    if(det.armed!==w.id){ det.armed=w.id; updateDetailSel(); fired(name); return; }
+    const order=detailList(), at=order.indexOf(w.id);
+    det.armed=null; det.win=order.filter(x=>x!==w.id)[Math.max(0,at-1)]||null;
+    state.wins.splice(state.wins.indexOf(w),1);
+    render({flip:true}); fired(name); toast(`Closed ${shortName(w.app)}`);
+    return;
+  }
+  const T=treeOf(w.ws);
+  if(name==='fs') w.fs=!w.fs;
+  else if(name==='float'){ w.floating=!w.floating; w.fs=false; w.scale=1; }
+  else if(name==='tiles'){ T.mode = T.mode==='tiles' ? 'accordion' : 'tiles'; }
+  else if(name==='accordion'){ if(T.mode==='accordion') T.orient = T.orient==='h'?'v':'h'; else T.mode='accordion'; }
+  else if(name==='resize'){
+    const d=+arg;
+    if(w.floating) w.scale=Math.max(.6,Math.min(1.5,w.scale+d*.1));
+    else {
+      const at=locate(T,w.id);
+      if(T.cols.length<2){ toast('Nothing to resize against'); return; }
+      T.cols[at.c].w=Math.max(.45,Math.min(2.2,T.cols[at.c].w+d*.16));
+    }
+  } else {   // move / join act on the tree
+    if(w.floating){ toast('A floating window is not in the tree. Press F to tile it first'); return; }
+    if(!(name==='move'?treeMove:treeJoin)(T,w.id,arg)){ toast(`No ${name==='join'?'neighbour':'room'} ${arg}`); return; }
+  }
+  render({flip:true});
+  fired(name==='accordion'?'tiles':name);
+  const n=T.cols.flatMap(c=>c.rows.flat()).length;
+  if((name==='tiles'||name==='accordion') && n<2) toast(`${T.mode==='accordion'?'Accordion':'Tiles'} · shows once two windows are tiled`);
+}
+
+/* ═════════ keyboard ═════════ */
+function dirMove(dx,dy){
+  const l2=isL2();
+  const els=[...(l2?detailEl.querySelectorAll('[data-lwin]'):ovEl.querySelectorAll('[data-ws]'))];
+  const cur = l2?lwinEl(det.win):wsEl(sel.ws); if(!cur) return;
+  const c=finalRect(cur), cx=c.x+c.w/2, cy=c.y+c.h/2;
+  let best=null, bs=1e9;
+  for(const e of els){
+    if(e===cur) continue;
+    const r=finalRect(e), ex=r.x+r.w/2, ey=r.y+r.h/2;
+    let score;
+    if(l2){
+      /* windows overlap (floating), so compare centres */
+      const along=(ex-cx)*dx+(ey-cy)*dy, across=Math.abs((ex-cx)*dy)+Math.abs((ey-cy)*dx);
+      if(along<=4) continue;
+      score=along+across*1.6;
+    } else if(dx){
+      /* horizontal: stay on the same visual row */
+      const along=(ex-cx)*dx;
+      const overlap = Math.min(c.y+c.h,r.y+r.h)-Math.max(c.y,r.y);
+      if(along<=4 || overlap<=0) continue;
+      score=along+Math.abs(ey-cy)*2;
+    } else {
+      const edge = dy>0 ? r.y-(c.y+c.h) : c.y-(r.y+r.h);
+      if(edge<-8) continue;
+      const gapX = Math.max(0, r.x-cx, cx-(r.x+r.w));
+      score=edge*4+gapX+Math.abs(ex-cx)*.2;
+    }
+    if(score<bs){bs=score;best=e;}
+  }
+  if(!best && dx){ /* wrap to the next / previous item in reading order */
+    const i=els.indexOf(cur); best=els[(i+dx+els.length)%els.length];
+  }
+  if(best){ selectItem(l2?best.dataset.lwin:best.dataset.ws); placeRing(); bump(best); }
+}
+
+const DIRKEY={h:'left',j:'down',k:'up',l:'right'};
+const ARROW={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+const VIM={h:[-1,0],j:[0,1],k:[0,-1],l:[1,0]};
+addEventListener('keydown', e=>{
+  if(e.metaKey||e.altKey||gesture) return;
+  if(e.isTrusted && e.target.closest?.('.dk-layer')) return;   // real keys on the demo bar's buttons
+  if(isClosed()){
+    if(!e.ctrlKey && ['ArrowUp','Enter',' '].includes(e.key)){ e.preventDefault(); openOverview(); }
+    return;
+  }
+  if(busyAnim) return;
+  const key=e.key;
+  /* workspace keys: read e.code so ⇧3 still means “3” */
+  const code=/^(?:Key([A-Z])|Digit([0-9])|Numpad([0-9]))$/.exec(e.code);
+  const name=code ? (code[1]||code[2]||code[3]) : (/^[a-z0-9]$/i.test(key)?key.toUpperCase():null);
+  const letter=name && /^[HJKL]$/.test(name) ? name.toLowerCase() : null;
+  if(e.ctrlKey){
+    if(isL2() && letter){ e.preventDefault(); act('join',DIRKEY[letter]); }
+    return;
+  }
+  if(motion==='detail') return;
+  if(motion==='scrub'){ stopMotion(); scrub=null; placeRing(true); }
+  if(ARROW[key]){ e.preventDefault(); disarm(); dirMove(...ARROW[key]); return; }
+  if(letter){
+    e.preventDefault();
+    if(e.shiftKey) act('move',DIRKEY[letter]); else { disarm(); dirMove(...VIM[letter]); }
+    return;
+  }
+  if(key==='Enter'){
+    e.preventDefault();
+    if(!isL2()) activate(sel.ws);
+    else if(det.win) activate(winById(det.win).ws, det.win);
+    else activate(det.ws);
+    return;
+  }
+  if(key===' '){ e.preventDefault(); if(isL2()) backOut(); else digIn(); return; }
+  if(key==='Escape'){
+    if($('#insetwrap').classList.contains('big')) toggleInset();
+    else if(det.armed) disarm();
+    else if(isL2() && det.pick) act('pick');
+    else if(isL2() && det.app) act('cycle');
+    else closeOverview();
+    return;
+  }
+  if(key==='Tab'){
+    e.preventDefault();
+    if(e.shiftKey) act('monitor'); else activate(state.previous);
+    return;
+  }
+  if(isL2()){
+    if(key==='Backspace'||key==='Delete'){ e.preventDefault(); if(!e.repeat) act('close'); return; }
+    if(e.code==='Slash'||key==='/'){ e.preventDefault(); act('tiles'); return; }
+    if(e.code==='Comma'||key===','){ act('accordion'); return; }
+    if(e.code==='Minus'||key==='-'){ act('resize','-1'); return; }
+    if(e.code==='Equal'||key==='='){ act('resize','1'); return; }
+    /* A and F are actions here (⇧F is fullscreen, so sending to workspace F takes a drag or the Send button) */
+    if(name==='F' && !det.pick){ if(!e.repeat) act(e.shiftKey?'fs':'float'); return; }
+    if(name==='A' && !e.shiftKey && !det.pick){ if(!e.repeat) act('cycle'); return; }
+  }
+  if(!name||e.repeat) return;
+  disarm();
+  if(!ALL_WS().includes(name)){ toast(`No workspace named ${name}`); return; }
+  if(isL2()){
+    if(e.shiftKey||det.pick) act('send',name); else showDetail(name);
+    return;
+  }
+  if(e.shiftKey){ toast('Dig in (space) to pick a window and send it, or drag it to a card'); return; }
+  scrub=null; sel={ws:name}; placeRing();
+  wsEl(name)?.animate([{scale:'1'},{scale:wsEl(name).classList.contains('pill')?'1.32':'1.05'},{scale:'1'}],{duration:380,easing:'ease-out'});
+  toast(`Workspace ${name} · ↩ goes there, space shows its windows`);
+});
+function disarm(){ if(det.armed){ det.armed=null; updateDetailSel(); } }
+
+/* ═════════ pointer: hover, click, drag ═════════ */
+let press=null;
+/* while the walkthrough runs, ignore the real mouse's movement; a click or key press takes over first */
+const bystander = e => e.isTrusted && demoOn();
+function startPress(target, clientX, clientY, pointerId=1){
+  if(isClosed()||busyAnim||motion||gesture) return;
+  if(target.closest('[data-act],[data-dig],[data-back]')) return;
+  const base={x:clientX,y:clientY,ghost:null,target:null,id:pointerId};
+  if(isL2()){
+    const chip=target.closest('[data-rail]');
+    if(chip){ press={...base, level:2, rail:chip.dataset.rail}; return; }
+    const win=target.closest('[data-lwin]');
+    if(win) press={...base, level:2, win:win.dataset.lwin, winNode:win};
+    return;
+  }
+  const t=target.closest('.ov [data-ws]'); if(!t) return;
+  const win=target.closest('.win');
+  press={...base, level:1, ws:t.dataset.ws, win:win?.dataset.win||null, winNode:win};
+}
+const dropAt = (x,y,level) => document.elementFromPoint(x,y)?.closest(level===2?'#main [data-rail]':'#main .ov [data-ws]')||null;
+const dropWs = el => el.dataset.rail || el.dataset.ws;
+function movePress(clientX, clientY){
+  if(!press||!press.win) return;
+  const k=main.getBoundingClientRect().width/main.offsetWidth;
+  if(!press.ghost){
+    if(Math.hypot(clientX-press.x,clientY-press.y)<6) return;
+    const n=press.winNode, r=rectIn(n), b=n.getBoundingClientRect();
+    const g=n.cloneNode(true); g.classList.remove('hover','sib','peek','anim'); g.classList.add('ghost'); g.removeAttribute('data-win'); g.removeAttribute('data-lwin');
+    g.style.width=r.w+'px'; g.style.height=r.h+'px'; g.style.zIndex=60;
+    press.off={x:(press.x-b.left)/k, y:(press.y-b.top)/k};
+    g.style.transformOrigin=`${press.off.x}px ${press.off.y}px`;
+    main.appendChild(g); press.ghost=g;
+    n.classList.add('src'); stage.classList.add('dragging');
+  }
+  const mr=main.getBoundingClientRect();
+  press.ghost.style.left=((clientX-mr.left)/k-press.off.x)+'px';
+  press.ghost.style.top=((clientY-mr.top)/k-press.off.y)+'px';
+  const over=dropAt(clientX,clientY,press.level), src=winById(press.win).ws;
+  const tgt=over && dropWs(over)!==src ? over : null;
+  if(tgt!==press.target){
+    press.target?.classList.remove('drop');
+    tgt?.classList.add('drop');
+    press.target=tgt;
+    press.ghost.classList.toggle('over-pill', !!tgt?.matches('.pill,.rchip'));
+    if(tgt && press.level===1){ sel={ws:tgt.dataset.ws}; placeRing(); }
+  }
+}
+function endPress(e, cancelled){
+  if(!press) return;
+  const p=press; press=null;
+  if(p.ghost){
+    stage.classList.remove('dragging'); p.ghost.remove(); p.winNode.classList.remove('src');
+    p.target?.classList.remove('drop');
+    if(p.target && !cancelled){
+      if(p.level===2){ det.win=p.win; updateDetailSel(); act('send',dropWs(p.target)); }
+      else moveWindow(p.win, p.target.dataset.ws);
+    }
+    return;
+  }
+  if(cancelled) return;
+  const under=document.elementFromPoint(e.clientX,e.clientY);
+  if(p.level===2){
+    if(p.rail){ if(under?.closest('[data-rail]')?.dataset.rail===p.rail){ if(det.pick) act('send',p.rail); else showDetail(p.rail); } }
+    else if(under?.closest('[data-lwin]')?.dataset.lwin===p.win) activate(winById(p.win).ws, p.win);
+    return;
+  }
+  if(under?.closest('#main .ov [data-ws]')?.dataset.ws!==p.ws) return;
+  activate(p.ws, p.win);
+}
+main.addEventListener('pointerdown', e=>{
+  if(e.button!==0||!e.isPrimary) return;
+  startPress(e.target, e.clientX, e.clientY, e.pointerId);
+});
+addEventListener('pointermove', e=>{ if(!bystander(e)) movePress(e.clientX, e.clientY); });
+addEventListener('pointerup', e=>{ if(!bystander(e)) endPress(e,false); });
+addEventListener('pointercancel', e=>endPress(e,true));
+let hovered=[];
+function setHover(target){
+  hovered.forEach(n=>n.classList.remove('hover'));
+  hovered = target ? ['.ov [data-ws]','.ov .win','[data-lwin]','[data-rail]'].map(s=>target.closest(s)).filter(Boolean) : [];
+  hovered.forEach(n=>n.classList.add('hover'));
+}
+main.addEventListener('pointermove', e=>{
+  if(bystander(e)) return;
+  if(gesture||press||isClosed()||busyAnim||motion||scrub) return;
+  if(!e.isTrusted) setHover(e.target);
+  if(isL2()){
+    const id=e.target.closest('[data-lwin]')?.dataset.lwin;
+    if(id && id!==det.win){ selectItem(id); placeRing(); }
+    return;
+  }
+  const t=e.target.closest('.ov [data-ws]'); if(!t) return;
+  if(sel.ws!==t.dataset.ws){ sel={ws:t.dataset.ws}; placeRing(); }
+});
+main.addEventListener('click', e=>{
+  if(isClosed()||busyAnim) return;
+  const a=e.target.closest('[data-act]');
+  if(a){ act(a.dataset.act, a.dataset.arg); return; }
+  if(e.target.closest('[data-back]')){ backOut(); return; }
+  const dig=e.target.closest('[data-dig]');
+  if(dig){ digIn(dig.dataset.dig); return; }
+  /* click on empty backdrop goes back one level, and from L1 closes, as in Mission Control */
+  if(e.target===ovEl||e.target.classList.contains('dim')){ if(isL2()) backOut(); else closeOverview(); }
+});
+/* specular highlight follows the pointer */
+main.addEventListener('pointermove', e=>{
+  const c=e.target.closest('.card'); if(!c) return;
+  const r=c.getBoundingClientRect();
+  const ang=Math.atan2((e.clientY-r.top)/r.height-.5,(e.clientX-r.left)/r.width-.5)*180/Math.PI+90;
+  c.style.setProperty('--a',(ang+180)+'deg');
+});
+
+/* Four-contact input where the browser exposes it. A wheel gesture uses the same displacement
+   and release paths, so trackpads captured by macOS can still drive the mockup. */
+let gesture=null, wheelTimer;
+function startGesture(target){
+  if(busyAnim) return null;
+  if(press) endPress(null,true);
+  const ws=target.closest('[data-ws]')?.dataset.ws;
+  return {first:ws?monOf(ws):1, at:performance.now(), dx:0, dy:0, lastX:0, speed:0, axis:null};
+}
+function followGesture(g, dx, dy){
+  if(!g.axis){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<5) return;
+    const horizontal=Math.abs(dx)>Math.abs(dy);
+    if(horizontal){
+      if(openP!==1 || (detailP>0 && detailP<1)){ g.axis='ignore'; return; }
+      g.axis=scrubBegin(g.first)?'scrub':'ignore';
+    } else {
+      const up=dy<0;
+      g.axis=detailP>0 && detailP<1 ? 'detail' : openP>0 && openP<1 ? 'open'
+        : up ? (openP===0?'open':detailP===0?'detail':'ignore')
+        : (detailP===1?'detail':openP===1?'open':'ignore');
+      if(g.axis==='ignore') return;
+      stopMotion(); scrub=null;
+      g.from=g.axis==='detail'?detailP:openP;
+      if(g.axis==='detail') beginDetail(sel.ws);
+      else if(g.from===0){ sel={ws:state.focused}; placeRing(true); }
+    }
+  }
+  const now=performance.now();
+  g.speed=(dx-g.lastX)/Math.max(1,now-g.at); g.lastX=dx; g.at=now;
+  if(g.axis==='scrub' && scrub) scrubTo(scrub.from+dx/68);
+  if(g.axis==='open'||g.axis==='detail'){
+    const p=clamp01(g.from-dy/160);
+    (g.axis==='open'?applyProgress:applyDetail)(p);
+    $('.hints',main).textContent=g.axis==='detail'
+      ? (p>=.5?'Release for workspace detail':'Release for all workspaces')
+      : (p>=.5?'Release to open the overview':'Release to stay on the desktop');
+  }
+}
+function endGesture(cancelled=false){
+  const g=gesture; gesture=null;
+  if(!g) return;
+  if(g.axis==='scrub' && scrub){
+    if(cancelled) scrubTo(scrub.from);
+    const flick=!cancelled && performance.now()-g.at<90 && Math.abs(g.speed)>.85 ? Math.sign(g.speed) : 0;
+    scrubRelease({flick});
+  } else if(g.axis==='detail'||g.axis==='open'){
+    const p=g.axis==='detail'?detailP:openP;
+    const goal=Math.round(cancelled?g.from:clamp01(p));
+    if(g.axis==='detail'){ sel={ws:det.ws}; springDetail(goal); }
+    else { springTo(goal); updateHints(); }
+  } else if(!cancelled && g.origin && !g.axis && performance.now()-g.at<350 && !isClosed()){
+    const w=isL2() && winById(det.win);
+    activate(w?w.ws:sel.ws,w?.id);
+  }
+}
+const centroid=touches=>[...touches].reduce((c,t)=>({x:c.x+t.clientX/4,y:c.y+t.clientY/4}),{x:0,y:0});
+stage.addEventListener('touchstart',e=>{
+  if(e.target.closest('.dk-bar')) return;
+  if(e.touches.length>4 && gesture){ endGesture(true); return; }
+  if(e.touches.length!==4) return;
+  e.preventDefault();
+  if(demoOn()){ kit.stop(); handover(); }
+  gesture=startGesture(e.target);
+  if(gesture) gesture.origin=centroid(e.touches);
+},{passive:false});
+stage.addEventListener('touchmove',e=>{
+  if(!gesture?.origin||e.touches.length!==4) return;
+  e.preventDefault();
+  const p=centroid(e.touches);
+  followGesture(gesture,p.x-gesture.origin.x,p.y-gesture.origin.y);
+},{passive:false});
+stage.addEventListener('touchend',e=>{
+  if(gesture?.origin && e.touches.length<4){ e.preventDefault(); endGesture(); }
+},{passive:false});
+stage.addEventListener('touchcancel',()=>endGesture(true));
+stage.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.target.closest('.dk-bar')||gesture?.origin) return;
+  e.preventDefault();
+  if(!gesture) gesture=startGesture(e.target);
+  if(!gesture) return;
+  const units=e.deltaMode===1?16:e.deltaMode===2?innerHeight:1;
+  gesture.dx+=e.deltaX*units; gesture.dy+=e.deltaY*units;
+  followGesture(gesture,gesture.dx,gesture.dy);
+  clearTimeout(wheelTimer); wheelTimer=setTimeout(()=>endGesture(),110);
+},{passive:false});
+
+/* ═════════ mockup controls ═════════ */
+function toggleInset(){
+  const w=$('#insetwrap'); w.classList.toggle('big');
+  $('#insethint').textContent = w.classList.contains('big')?'shrink ⤡':'enlarge ⤢';
+}
+$('#insetwrap').addEventListener('click', toggleInset);
+new ResizeObserver(()=>{ inset.style.transform=`scale(${$('#insetbox').clientWidth/1512})`; }).observe($('#insetbox'));
+function pressControl(ctl, v){
+  document.querySelectorAll(`.controls [data-ctl="${ctl}"] button`).forEach(x=>x.setAttribute('aria-pressed', x.dataset.v===v));
+}
+$('.controls').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const ctl=b.parentElement.dataset.ctl, v=b.dataset.v;
+  pressControl(ctl,v);
+  b.blur();
+  if(gesture){ clearTimeout(wheelTimer); endGesture(true); }
+  if(ctl==='theme') stage.dataset.theme=v;
+  if(ctl==='thumbs'){ thumbs=v==='on'; render(); }
+  if(ctl==='data' && v!==dataset){ dataset=v; state=loadState(v); desk=state.focused; sel={ws:desk}; if(detailP||detailGoal) settleDetail(0); render({flip:true}); }
+});
+$('#reopen').addEventListener('click', openOverview);
+
+function fit(){
+  const k=Math.min(innerWidth/1920, innerHeight/1080);
+  stage.style.transform=`translate(${(innerWidth-1920*k)/2}px,${(innerHeight-1080*k)/2}px) scale(${k})`;
+}
+addEventListener('resize', fit);
+fit();
+
+/* optional deep links for review: #today,light,icons */
+const bootFlags = location.hash.slice(1).split(',')
+  .map(f=>document.querySelector(`.controls button[data-v="${f==='icons'?'off':f}"]`)).filter(Boolean);
+const reviewing = !!bootFlags.length;
+pressControl('data', dataset);
+render();
+bootFlags.forEach(b=>b.click());
+settleEnd(reviewing ? 1 : 0);   // the walkthrough starts on the plain desktop
+
+/* ═════════ DemoKit: inline copy of designs/demo-kit.js, verbatim ═════════ */
+/* AeroOverview DemoKit — shared "video-style" autoplay walkthrough for every design mockup.
+ *
+ * Inline this whole file into your design's <script> (designs must stay single-file), then:
+ *
+ *   DemoKit.create({
+ *     stage: document.querySelector('#stage'),   // the 16:9 element that is scaled to fit; overlays are placed inside it
+ *     reset: () => { ...restore the initial state: desktop on workspace F, overview closed, today data... },
+ *     steps: [                                    // the shared storyboard (see STORYBOARD below); each step is a chapter
+ *       { title: 'Working in F', caption: 'You are working in workspace F on the main display.', run: async k => { await k.wait(1800); } },
+ *       { title: 'Swipe up', caption: 'Four fingers up — the overview follows your fingers.', run: async k => {
+ *           await k.swipe('up', 900, p => myDesign.setOpenProgress(p));   // drive YOUR entry transition with progress 0→1
+ *           await myDesign.settleOpen();                                    // spring to fully open
+ *       } },
+ *       ...
+ *     ],
+ *   });
+ *
+ * Helpers on `k` (all honour pause and fast-forward; always use k.wait instead of setTimeout):
+ *   k.wait(ms)                       pause-aware sleep
+ *   k.caption(text)                  replace the caption (the step's `caption` is shown automatically)
+ *   k.moveTo(target, ms=700)         glide the fake cursor; target = Element | {x, y} in stage px (unscaled stage coords)
+ *   k.hover(target)                  moveTo + dispatch pointerover/mouseover/mouseenter/pointermove
+ *   k.click(target)                  moveTo + press animation + dispatch pointerdown/mousedown/pointerup/mouseup/click
+ *   k.key(key, opts)                 show a keycap toast and dispatch keydown/keyup on document (opts: {shiftKey, code, target})
+ *   k.type('W')                      k.key for each character
+ *   k.drag(from, to, ms=1100, hooks) cursor drag with pointer + mouse events; if your design uses its own drag logic,
+ *                                    pass hooks {start(fromEl), move(x, y, p), drop(toEl)} and they are called instead
+ *   k.swipe(dir, ms, onProgress, amount=1)  four-finger trackpad indicator moving 'up'|'down'|'left'|'right'; calls
+ *                                    onProgress(p) every frame with eased, finger-like progress 0→amount (springs are your job)
+ *   k.tap(onTap)                     four-finger tap ("go") indicator; onTap() fires at the press
+ *   k.hud(text)                      gesture hint chip ("← → workspaces · tap to go · ↓ close"); k.hud('') hides it
+ *   k.center(el)                     {x, y} centre of an element in stage coords
+ *   k.fast                           true while fast-forwarding to a chapter — skip long CSS transitions if you can
+ *
+ * Gallery control: window.postMessage({aeroDemo: 'play'|'pause'|'stop'|'restart'}) — the gallery uses this.
+ * The page autoplays and loops by default; any real user input (mouse down / key press not generated by the kit)
+ * pauses the demo and hands control to the user ("Interactive" state); the ▶ button resumes.
+ *
+ * STORYBOARD v2 + gesture model: see ../GESTURES.md (it supersedes the v1 list below).
+ * STORYBOARD v1 (same for every design so they compare 1:1; ~30 s; adapt wording to your design):
+ *   1. Desktop        — normal macOS desktop on workspace F (T3 Code window), overview closed.
+ *   2. Swipe up       — k.swipe('up') drives your entry transition 1:1, then settles open.
+ *   3. Tour           — cursor sweeps over the layout; captions explain where monitors, occupied and empty workspaces are.
+ *   4. Hover          — hover workspace 2 (iTerm2), show hover state.
+ *   5. Keyboard       — ArrowRight ×2, then type "W" to jump to the Notion workspace (selection visibly moves).
+ *   6. Move a window  — drag the iTerm2 window from workspace 2 onto empty workspace 4 (or your design's equivalent).
+ *   7. Switch         — click workspace 3 (Chrome): overview closes into the desktop of workspace 3.
+ *   8. Peek & cancel  — swipe up only ~30% then back down: the overview springs back closed (shows it is interruptible).
+ *   Use the `busy` dataset only if your design's reset() supports it; the default story uses `today`.
+ */
+(function () {
+  'use strict';
+  const css = `
+  .dk-layer{position:absolute;inset:0;pointer-events:none;z-index:2147483000;font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+  .dk-cursor{position:absolute;left:0;top:0;width:26px;height:26px;transform:translate(-3px,-2px);transition:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+  .dk-cursor svg{width:26px;height:26px;display:block}
+  .dk-cursor.press::after{content:"";position:absolute;left:-14px;top:-14px;width:30px;height:30px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.9);animation:dk-ping .45s ease-out forwards}
+  @keyframes dk-ping{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
+  .dk-fingers{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);display:flex;gap:16px;opacity:0;transition:opacity .2s}
+  .dk-fingers i{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 18px rgba(0,0,0,.35);
+    backdrop-filter:blur(4px)}
+  .dk-fingers i:nth-child(1),.dk-fingers i:nth-child(4){margin-top:14px}
+  .dk-trail{position:absolute;left:50%;width:4px;transform:translateX(-50%);border-radius:2px;background:linear-gradient(to top,rgba(255,255,255,0),rgba(255,255,255,.6));opacity:0}
+  .dk-pad{position:absolute;right:28px;bottom:86px;width:150px;height:96px;border-radius:12px;background:rgba(20,20,24,.55);
+    border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(10px);opacity:0;transition:opacity .2s}
+  .dk-pad b{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}
+  .dk-pad span{position:absolute;left:0;right:0;bottom:-22px;text-align:center;color:#fff;font-size:12px;text-shadow:0 1px 3px #000}
+  .dk-keys{position:absolute;left:50%;top:6%;transform:translateX(-50%);display:flex;gap:8px}
+  .dk-key{min-width:54px;padding:10px 14px;border-radius:12px;background:rgba(250,250,252,.95);color:#111;text-align:center;
+    font:600 22px/1 ui-monospace,SFMono-Regular,Menlo,monospace;box-shadow:0 4px 0 rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.35);
+    animation:dk-key 1.1s ease forwards}
+  @keyframes dk-key{0%{transform:translateY(-8px) scale(.9);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+  .dk-hud{position:absolute;left:50%;top:13%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);
+    border:1px solid rgba(255,255,255,.3);color:#fff;font-size:13px;letter-spacing:.02em;backdrop-filter:blur(10px);transition:opacity .2s;white-space:nowrap}
+  .dk-caption{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);max-width:70%;padding:10px 18px;border-radius:12px;
+    background:rgba(12,12,16,.78);color:#fff;text-align:center;font-size:20px;backdrop-filter:blur(12px);box-shadow:0 8px 30px rgba(0,0,0,.35);
+    transition:opacity .25s}
+  .dk-caption small{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-bottom:2px}
+  .dk-bar{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:12px;padding:0 16px;
+    background:linear-gradient(to top,rgba(0,0,0,.7),rgba(0,0,0,0));pointer-events:auto;color:#fff;opacity:.92}
+  .dk-bar button{all:unset;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;font-size:15px}
+  .dk-bar button:hover{background:rgba(255,255,255,.15)}
+  .dk-track{position:relative;flex:1;height:22px;display:flex;align-items:center;cursor:pointer}
+  .dk-rail{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
+  .dk-fill{position:absolute;left:0;height:4px;border-radius:2px;background:#fff}
+  .dk-ch{position:absolute;top:3px;width:2px;height:16px;background:rgba(255,255,255,.55)}
+  .dk-ch:hover::after{content:attr(data-t);position:absolute;bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    background:rgba(0,0,0,.8);padding:3px 7px;border-radius:6px;font-size:12px}
+  .dk-label{font-size:13px;opacity:.85;min-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dk-state{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.15)}
+  `;
+
+  const CURSOR = '<svg viewBox="0 0 26 26"><path d="M4 2 L4 21 L9 16.5 L12.5 24 L16 22.5 L12.6 15.2 L19 15.2 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function fingerEase(t) { return 1 - Math.pow(1 - t, 2.2); }
+
+  function create(opts) {
+    const stage = opts.stage;
+    if (!stage) throw new Error('DemoKit: stage element required');
+    if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
+    if (!document.getElementById('dk-style')) {
+      const s = document.createElement('style'); s.id = 'dk-style'; s.textContent = css; document.head.appendChild(s);
+    }
+    const layer = document.createElement('div'); layer.className = 'dk-layer';
+    layer.innerHTML = `
+      <div class="dk-trail"></div>
+      <div class="dk-fingers"><i></i><i></i><i></i><i></i></div>
+      <div class="dk-pad"><b></b><b></b><b></b><b></b><span>trackpad</span></div>
+      <div class="dk-keys"></div>
+      <div class="dk-hud" style="opacity:0"></div>
+      <div class="dk-caption" style="opacity:0"><small></small><span></span></div>
+      <div class="dk-cursor">${CURSOR}</div>
+      <div class="dk-bar">
+        <button class="dk-play" title="Play / pause (demo)">❚❚</button>
+        <button class="dk-restart" title="Restart">↺</button>
+        <div class="dk-track"><div class="dk-rail"></div><div class="dk-fill"></div></div>
+        <span class="dk-label"></span><span class="dk-state">Demo</span>
+      </div>`;
+    stage.appendChild(layer);
+    const $ = sel => layer.querySelector(sel);
+    const cursor = $('.dk-cursor'), fingers = $('.dk-fingers'), pad = $('.dk-pad'), trail = $('.dk-trail');
+    const keys = $('.dk-keys'), hudEl = $('.dk-hud'), caption = $('.dk-caption'), playBtn = $('.dk-play'), fill = $('.dk-fill');
+    const label = $('.dk-label'), stateEl = $('.dk-state'), track = $('.dk-track');
+    const steps = opts.steps || [];
+    const durations = steps.map(s => s.estimate || 3500);
+    const total = durations.reduce((a, b) => a + b, 0);
+    let starts = []; durations.reduce((acc, d) => { starts.push(acc); return acc + d; }, 0);
+    steps.forEach((s, i) => {
+      const m = document.createElement('div'); m.className = 'dk-ch'; m.dataset.t = `${i + 1}. ${s.title}`;
+      m.style.left = (starts[i] / total * 100) + '%';
+      m.addEventListener('click', e => { e.stopPropagation(); jump(i); });
+      track.appendChild(m);
+    });
+
+    let paused = false, stopped = false, generation = 0, fast = false, current = 0;
+    let pos = { x: 0, y: 0 }, synthetic = 0, pressed = false, lastHover = null, started = false, autoCancelled = false;
+
+    function stageScale() {
+      const r = stage.getBoundingClientRect();
+      return { sx: r.width / stage.offsetWidth || 1, sy: r.height / stage.offsetHeight || 1, r };
+    }
+    function toStage(el) {
+      const { sx, sy, r } = stageScale(); const b = el.getBoundingClientRect();
+      return { x: (b.left + b.width / 2 - r.left) / sx, y: (b.top + b.height / 2 - r.top) / sy };
+    }
+    function toClient(p) {
+      const { sx, sy, r } = stageScale(); return { x: r.left + p.x * sx, y: r.top + p.y * sy };
+    }
+    function point(t) { return t instanceof Element ? toStage(t) : t; }
+    function setCursor(p) { pos = p; cursor.style.transform = `translate(${p.x - 3}px,${p.y - 2}px)`; }
+
+    const guard = gen => { if (gen !== generation) throw { dkAbort: true }; };
+    async function wait(ms, gen = generation) {
+      if (fast) { guard(gen); return; }
+      let left = ms, last = performance.now();
+      while (left > 0) {
+        await new Promise(r => requestAnimationFrame(r));
+        guard(gen);
+        const now = performance.now();
+        if (!paused) left -= now - last;
+        last = now;
+      }
+    }
+    async function tween(ms, fn, gen = generation) {
+      if (fast) { fn(1); guard(gen); return; }
+      let t = 0, last = performance.now();
+      while (t < ms) {
+        await new Promise(r => requestAnimationFrame(r));
+        guard(gen);
+        const now = performance.now();
+        if (!paused) t += now - last;
+        last = now;
+        fn(Math.min(1, t / ms));
+      }
+    }
+    function dispatch(el, type, p, extra = {}) {
+      if (!el) return;
+      const c = toClient(p);
+      const init = Object.assign({ bubbles: true, cancelable: true, composed: true, clientX: c.x, clientY: c.y, view: window, button: 0,
+        buttons: /down/.test(type) || (/move/.test(type) && pressed) ? 1 : 0, pointerId: 1, pointerType: 'mouse', isPrimary: true }, extra);
+      synthetic++;
+      try {
+        const Ctor = type.startsWith('pointer') ? PointerEvent : MouseEvent;
+        el.dispatchEvent(new Ctor(type, init));
+      } finally { synthetic--; }
+    }
+    function elAt(p) {
+      const c = toClient(p);
+      layer.style.display = 'none';
+      const el = document.elementFromPoint(c.x, c.y);
+      layer.style.display = '';
+      return el;
+    }
+
+    const k = {
+      get fast() { return fast; },
+      wait: ms => wait(ms),
+      center: el => toStage(el),
+      caption(text, kicker) {
+        caption.style.opacity = text ? 1 : 0;
+        caption.querySelector('span').textContent = text || '';
+        caption.querySelector('small').textContent = kicker || `${current + 1} / ${steps.length} · ${steps[current]?.title || ''}`;
+      },
+      async moveTo(target, ms = 700) {
+        const from = { ...pos }, to = point(target);
+        await tween(ms, t => { const e = ease(t); setCursor({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }); });
+      },
+      async hover(target, ms) {
+        await k.moveTo(target, ms);
+        const el = target instanceof Element ? target : elAt(pos);
+        if (lastHover && lastHover !== el) ['pointerout', 'pointerleave', 'mouseout', 'mouseleave'].forEach(t => dispatch(lastHover, t, pos));
+        lastHover = el;
+        ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove'].forEach(t => dispatch(el, t, pos));
+        await wait(250);
+      },
+      async click(target, ms) {
+        await k.moveTo(target, ms);
+        const el = target instanceof Element ? target : elAt(pos);
+        cursor.classList.remove('press'); void cursor.offsetWidth; cursor.classList.add('press');
+        dispatch(el, 'pointerdown', pos); dispatch(el, 'mousedown', pos);
+        await wait(110);
+        pressed = false;
+        dispatch(el, 'pointerup', pos); dispatch(el, 'mouseup', pos); dispatch(el, 'click', pos);
+        await wait(250);
+      },
+      async key(key, o = {}) {
+        const label = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Enter: '↩', Escape: 'esc', ' ': 'space' }[key] || key;
+        if (!fast) {
+          const cap = document.createElement('div'); cap.className = 'dk-key'; cap.textContent = (o.ctrlKey ? '⌃ ' : '') + (o.altKey ? '⌥ ' : '') + (o.metaKey ? '⌘ ' : '') + (o.shiftKey ? '⇧ ' : '') + label;
+          keys.appendChild(cap); setTimeout(() => cap.remove(), 1150);
+        }
+        const target = o.target || document.activeElement || document.body;
+        const punct = { '/': 'Slash', ',': 'Comma', '.': 'Period', '-': 'Minus', '=': 'Equal', ';': 'Semicolon', "'": 'Quote',
+          '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', '`': 'Backquote', ' ': 'Space' };
+        const shifted = { '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')' };
+        const code = o.code || (key.length === 1
+          ? (/\d/.test(key) ? 'Digit' + key : punct[key] || (/[a-z]/i.test(key) ? 'Key' + key.toUpperCase() : key)) : key);
+        // A real keyboard reports ⇧4 as key '$' (code Digit4) and ⇧w as 'W'; mirror that so handlers can use either.
+        const realKey = o.shiftKey && key.length === 1 ? (shifted[key] || key.toUpperCase()) : key;
+        const init = { key: o.rawKey ? key : realKey, code, shiftKey: !!o.shiftKey, ctrlKey: !!o.ctrlKey, metaKey: !!o.metaKey,
+          altKey: !!o.altKey, bubbles: true, cancelable: true };
+        synthetic++;
+        try { target.dispatchEvent(new KeyboardEvent('keydown', init)); target.dispatchEvent(new KeyboardEvent('keyup', init)); }
+        finally { synthetic--; }
+        await wait(o.after ?? 450);
+      },
+      async type(text) { for (const ch of text) await k.key(ch); },
+      async drag(from, to, ms = 1100, hooks) {
+        await k.moveTo(from, 600);
+        const fromEl = from instanceof Element ? from : elAt(pos);
+        const start = { ...pos }, end = point(to);
+        cursor.classList.remove('press'); void cursor.offsetWidth; cursor.classList.add('press');
+        pressed = true;
+        if (hooks && hooks.start) hooks.start(fromEl); else { dispatch(fromEl, 'pointerdown', pos); dispatch(fromEl, 'mousedown', pos); }
+        await wait(160);
+        await tween(ms, t => {
+          const e = ease(t); setCursor({ x: start.x + (end.x - start.x) * e, y: start.y + (end.y - start.y) * e - Math.sin(e * Math.PI) * 30 });
+          if (hooks && hooks.move) hooks.move(pos.x, pos.y, e);
+          else { const el = elAt(pos) || fromEl; dispatch(el, 'pointermove', pos); dispatch(el, 'mousemove', pos); }
+        });
+        const toEl = to instanceof Element ? to : elAt(pos);
+        pressed = false;
+        if (hooks && hooks.drop) hooks.drop(toEl);
+        else { dispatch(toEl, 'pointerup', pos); dispatch(toEl, 'mouseup', pos); }
+        await wait(350);
+      },
+      async swipe(dir, ms = 900, onProgress = () => {}, amount = 1) {
+        // dir: 'up' | 'down' | 'left' | 'right'. onProgress(p) gets finger-like eased progress 0→amount every frame.
+        const dots = [...pad.querySelectorAll('b')];
+        const vertical = dir === 'up' || dir === 'down';
+        const sign = dir === 'up' || dir === 'left' ? -1 : 1;
+        pad.style.opacity = 1; fingers.style.opacity = 1; trail.style.opacity = .8;
+        const W = stage.offsetWidth, H = stage.offsetHeight;
+        const travel = vertical ? H * 0.22 : W * 0.16;
+        const baseY = H * 0.86, baseX = W * 0.5;
+        await tween(ms, t => {
+          const e = fingerEase(t) * amount, d = sign * e * travel;
+          fingers.style.transform = vertical ? `translateX(-50%) translateY(${d}px)` : `translateX(calc(-50% + ${d}px))`;
+          if (vertical) {
+            Object.assign(trail.style, { left: '50%', width: '4px', top: (sign < 0 ? baseY + d - 10 : baseY - 10) + 'px', height: Math.abs(d) + 'px',
+              background: `linear-gradient(to ${sign < 0 ? 'top' : 'bottom'},rgba(255,255,255,0),rgba(255,255,255,.6))` });
+          } else {
+            Object.assign(trail.style, { transform: 'none', top: (baseY + 8) + 'px', height: '4px', left: (sign < 0 ? baseX + d : baseX) + 'px', width: Math.abs(d) + 'px',
+              background: `linear-gradient(to ${sign < 0 ? 'left' : 'right'},rgba(255,255,255,0),rgba(255,255,255,.6))` });
+          }
+          dots.forEach((dot, i) => {
+            const x0 = 30 + i * 28, y0 = 44 + (i % 3 ? -4 : 4);
+            dot.style.left = (vertical ? x0 : x0 + sign * e * 34 - 0) + 'px';
+            dot.style.top = (vertical ? y0 + sign * e * 26 : y0) + 'px';
+          });
+          onProgress(e);
+        });
+        await wait(120);
+        pad.style.opacity = 0; fingers.style.opacity = 0; trail.style.opacity = 0;
+        fingers.style.transform = 'translateX(-50%)';
+        trail.style.transform = '';
+      },
+      async tap(onTap = () => {}) {
+        // Four-finger tap ("go"): fingers press and lift in place with a ripple.
+        const dots = [...pad.querySelectorAll('b')];
+        dots.forEach((dot, i) => { dot.style.left = (30 + i * 28) + 'px'; dot.style.top = (44 + (i % 3 ? -4 : 4)) + 'px'; });
+        pad.style.opacity = 1; fingers.style.opacity = 1;
+        fingers.style.transform = 'translateX(-50%) scale(1)';
+        await tween(140, t => { fingers.style.transform = `translateX(-50%) scale(${1 - .18 * t})`; });
+        if (!fast) {
+          const ring = document.createElement('div'); ring.className = 'dk-ring';
+          Object.assign(ring.style, { position: 'absolute', left: '50%', bottom: '14%', width: '160px', height: '60px', marginLeft: '-80px',
+            borderRadius: '40px', border: '2px solid rgba(255,255,255,.85)', animation: 'dk-ping .5s ease-out forwards' });
+          layer.appendChild(ring); setTimeout(() => ring.remove(), 520);
+        }
+        onTap();
+        await tween(160, t => { fingers.style.transform = `translateX(-50%) scale(${.82 + .18 * t})`; });
+        await wait(160);
+        pad.style.opacity = 0; fingers.style.opacity = 0; fingers.style.transform = 'translateX(-50%)';
+      },
+      hud(text) {
+        // Gesture hint chip: what the next release/tap will do (e.g. "← → workspaces · tap to go · ↓ close"). '' hides.
+        if (text && stopped) return; // a step still finishing after stop() must not re-show it
+        hudEl.style.opacity = text ? 1 : 0; if (text) hudEl.textContent = text;
+      },
+    };
+
+    function setState(s) {
+      stateEl.textContent = s; playBtn.textContent = s === 'Demo' ? '❚❚' : '▶';
+    }
+    let stepElapsed = 0, lastTick = performance.now();
+    function progressLoop() {
+      const now = performance.now();
+      if (!stopped && !paused) stepElapsed += now - lastTick;
+      lastTick = now;
+      if (!stopped && !paused) {
+        const el = Math.min(durations[current] || 0, stepElapsed);
+        fill.style.width = (((starts[current] || 0) + el) / total * 100) + '%';
+      }
+      requestAnimationFrame(progressLoop);
+    }
+    requestAnimationFrame(progressLoop);
+
+    function clearOverlays() {
+      // An aborted swipe/keypress (pause → jump, takeover, restart) must not leave indicators on screen.
+      pad.style.opacity = 0; fingers.style.opacity = 0; trail.style.opacity = 0;
+      fingers.style.transform = 'translateX(-50%)';
+      keys.textContent = '';
+      hudEl.style.opacity = 0;
+      layer.querySelectorAll('.dk-ring').forEach(r => r.remove());
+      cursor.classList.remove('press');
+    }
+    async function runFrom(index) {
+      const gen = ++generation;
+      started = true;
+      stopped = false; paused = false; setState('Demo');
+      clearOverlays(); cursor.style.opacity = 1; lastHover = null;
+      try {
+        fast = true;
+        try { await opts.reset?.(); } catch (e) { console.error(e); }
+        setCursor({ x: stage.offsetWidth * 0.62, y: stage.offsetHeight * 0.55 });
+        for (let i = 0; i < index; i++) { current = i; await steps[i].run(k); guard(gen); }
+        fast = false;
+        for (let i = index; i < steps.length; i++) {
+          current = i; stepElapsed = 0;
+          label.textContent = `${i + 1}. ${steps[i].title}`;
+          k.caption(steps[i].caption || '');
+          await steps[i].run(k);
+          guard(gen);
+          await wait(500);
+        }
+        k.caption('');
+        await wait(1200);
+        if (opts.loop !== false) runFrom(0);
+      } catch (e) {
+        if (gen === generation) fast = false;
+        if (!(e && e.dkAbort)) { console.error('DemoKit step failed', e); setState('Error'); }
+      }
+    }
+    function jump(i) { runFrom(i); }
+    function stop() { generation++; stopped = true; fast = false; setState('Interactive'); caption.style.opacity = 0; cursor.style.opacity = 0; clearOverlays(); }
+    function play() { cursor.style.opacity = 1; if (stopped || !started) runFrom(0); else { paused = false; setState('Demo'); } }
+    function pause() {
+      // A pause that arrives before autoplay starts (e.g. gallery hides this frame) must win over the delayed start.
+      if (!started) { autoCancelled = true; paused = true; setState('Paused'); return; }
+      if (!stopped) { paused = true; setState('Paused'); }
+    }
+
+    playBtn.addEventListener('click', e => { e.stopPropagation(); if (stopped || paused) play(); else pause(); });
+    $('.dk-restart').addEventListener('click', e => { e.stopPropagation(); cursor.style.opacity = 1; runFrom(0); });
+    track.addEventListener('click', e => {
+      const r = track.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * total;
+      let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t) i++; cursor.style.opacity = 1; jump(i);
+    });
+    const userInput = e => {
+      const t = e.target instanceof Node ? e.target : null;
+      if (synthetic || (t && layer.contains(t)) || (t && t.closest?.('.dk-bar'))) return;
+      if (!e.isTrusted) return;
+      if (!stopped) stop();
+    };
+    ['pointerdown', 'keydown', 'wheel'].forEach(t => window.addEventListener(t, userInput, true));
+    window.addEventListener('message', e => {
+      const a = e.data && e.data.aeroDemo;
+      if (a === 'play') play(); else if (a === 'pause') pause(); else if (a === 'stop') stop(); else if (a === 'restart') { cursor.style.opacity = 1; runFrom(0); }
+    });
+
+    if (opts.autoplay !== false) setTimeout(() => { if (!autoCancelled && !started) runFrom(0); }, 400); else stop();
+    return { play, pause, stop, restart: () => runFrom(0), k };
+  }
+
+  window.DemoKit = { create };
+})();
+
+/* ═════════ autoplay walkthrough: storyboard v2 (GESTURES.md) for DemoKit ═════════ */
+const HUD = {
+  opening:'Release to open the overview',
+  l1:'Overview  ·  ← → workspaces  ·  tap to go  ·  ↑ dig in  ·  ↓ close',
+  digging:'Release to show this workspace’s windows',
+  l2:'Workspace detail  ·  ← → windows  ·  tap to focus  ·  ↓ all workspaces',
+  app:'App windows  ·  ← → to select  ·  tap to focus  ·  ↓ all workspaces',
+  leaving:'Release to go back to all workspaces',
+  peek:'Release now to stay put  ·  keep going to open'
+};
+/* restore the initial state: busy data, plain desktop on workspace F, overview closed, L1 */
+function resetDemo(){
+  clearTimeout(wheelTimer); gesture=null;
+  stopMotion(); scrub=null;
+  clearTimeout(actT); actT=0; clearTimeout(toastT);
+  stage.classList.add('demo-on');
+  main.getAnimations({subtree:true}).forEach(a=>a.cancel());
+  stage.querySelectorAll('.flash,.ghost,.fly').forEach(e=>e.remove());
+  stage.classList.remove('dragging');
+  press=null; pendingSwitch=false; busyAnim=false; hovered=[];
+  dataset=START_DATA; thumbs=true; stage.dataset.theme='dark';
+  pressControl('data',dataset); pressControl('theme','dark'); pressControl('thumbs','on');
+  if($('#insetwrap').classList.contains('big')) toggleInset();
+  $('#toast').classList.remove('show');
+  state=loadState(dataset); desk=HOME_DESK; sel={ws:HOME_DESK};
+  det={ws:HOME_DESK, win:null, app:null, armed:null, pick:false};
+  removeFlyers(); settleDetail(0);
+  ovEl.innerHTML=''; ring.removeAttribute('style'); ring.className='sel';   // nothing animates from the previous run
+  render(); settleEnd(0);
+  if(document.activeElement?.closest?.('.dk-layer')) document.activeElement.blur();
+}
+
+/* the user took over: finish anything half-done so the mockup behaves normally */
+function handover(){
+  const goal = pendingSwitch ? 0 : motion==='open' ? openGoal : openP>.5 ? 1 : 0;
+  const level = motion==='detail' ? detailGoal : detailP>.5 ? 1 : 0;
+  stopMotion(); clearTimeout(actT); actT=0;
+  if(press) endPress(null,true);
+  setHover(null);
+  scrub=null;
+  if(pendingSwitch){ pendingSwitch=false; render(); }
+  busyAnim=false;
+  /* only rebuild what is mid-way: a click that takes over a resting view must still land on it */
+  if(detailP!==level || detailGoal!==level) settleDetail(level);
+  if(openP!==goal || openGoal!==goal) settleEnd(goal);
+  if(goal) placeRing(true);
+}
+
+/* one four-finger horizontal swipe that carries the ring `cards` items along (negative = left), then lets go */
+async function swipeScrub(k, cards, ms){
+  const s=scrubBegin(); if(!s) return;
+  const from=s.x, dir=Math.sign(cards), travel=Math.abs(cards)-.2;   // lift just short; the release snaps the rest
+  await k.swipe(dir>0?'right':'left', ms, p=>scrubTo(from+dir*p*travel));
+  await scrubRelease({k});
+}
+/* one four-finger vertical swipe between L1 and L2 */
+async function swipeLevel(k, dir, ms){
+  scrub=null;
+  if(dir==='up'){
+    beginDetail(sel.ws);
+    await k.swipe('up', ms, p=>setDetailProgress(p*.8));
+    await springDetail(1, {k, v:1});
+  } else {
+    sel={ws:det.ws};
+    k.hud(HUD.leaving);
+    await k.swipe('down', ms, p=>applyDetail(1-p*.8));
+    await springDetail(0, {k, v:-1});
+  }
+}
+const park = (k,ms=500) => k.moveTo({x:1745,y:640}, ms);   // the pointer waits out of the way: these are gestures
+
+const STEPS = [
+  { title:'Desktop', estimate:2900,
+    caption:'You’re on workspace F, with iTerm2 floating over T3 Code.',
+    run: async k => {
+      k.hud('');
+      await k.wait(500);
+      await k.moveTo({x:1130,y:560}, 700);
+      await k.wait(1100);
+    } },
+  { title:'Swipe up', estimate:4300,
+    caption:'Swipe up with four fingers. The overview follows them.',
+    run: async k => {
+      await k.wait(300);
+      sel={ws:'1'}; placeRing(true);
+      k.hud(HUD.opening);
+      await Promise.all([k.swipe('up', 1500, p=>setOpenProgress(p*.86)), park(k,900)]);   // fingers lift at 86%…
+      await springTo(1, {k, v:1.1});                                                    // …and a spring finishes the move
+      k.hud(HUD.l1);
+      k.caption('Workspace 1 is selected. F is still focused on the built-in display.');
+      await k.wait(1500);
+    } },
+  { title:'Scrub workspaces', estimate:9000,
+    caption:'Slide four fingers right. The ring flows from card to card under them.',
+    run: async k => {
+      k.hud(HUD.l1);
+      await k.wait(700);
+      await swipeScrub(k, 1, 1900);       // 1 → 2
+      await k.wait(700);
+      k.caption('One more swipe selects workspace 3.');
+      await swipeScrub(k, 1, 1100);       // → 3
+      await k.wait(500);
+      k.caption('Swipe left to select workspace 2 again.');
+      await swipeScrub(k, -1, 1100);      // → 2
+      await k.wait(1100);
+    } },
+  { title:'Dig in', estimate:5400,
+    caption:'Swipe up again to look inside workspace 2.',
+    run: async k => {
+      k.hud(HUD.digging);
+      await k.wait(700);
+      await swipeLevel(k, 'up', 1500);
+      k.hud(HUD.l2);
+      k.caption('Its windows, grouped by app. The two iTerm2 windows float over Cursor.');
+      await k.wait(2200);
+    } },
+  { title:'Scrub windows & act', estimate:9600,
+    caption:'Slide right to select the next window. The bar below shows its app and layout.',
+    run: async k => {
+      k.hud(HUD.l2);
+      await k.wait(500);
+      await swipeScrub(k, 1, 1200);       // zsh → htop
+      await k.wait(1000);
+      k.caption('Actions apply to that window without switching. ⇧F makes it fullscreen.');
+      await k.key('F', {shiftKey:true, after:1500});
+      await k.key('F', {shiftKey:true, after:500});
+      k.caption('Press A to gather this app’s windows from every workspace.');
+      await k.key('a', {after:500});
+      k.hud(HUD.app);
+      await k.wait(900);
+      await swipeScrub(k, 1, 1100);       // htop → swift build, on F
+      await k.wait(900);
+    } },
+  { title:'Send a window', estimate:4400,
+    caption:'Press ⇧4 to send the selected iTerm2 window from F to workspace 4.',
+    run: async k => {
+      k.hud(HUD.app);
+      await k.wait(1100);
+      await k.key('4', {shiftKey:true, after:900});
+      k.caption('Its label now says “ws 4”. The card for 4 shows both windows.');
+      await k.wait(1800);
+    } },
+  { title:'Back out', estimate:4800,
+    caption:'Swipe down to go back one level.',
+    run: async k => {
+      await k.wait(500);
+      await swipeLevel(k, 'down', 1400);
+      k.hud(HUD.l1);
+      k.caption('All workspaces again, still on 2. Card 4 now holds iTerm2 as well.');
+      await k.wait(2000);
+    } },
+  { title:'Go', estimate:6600,
+    caption:'Slide right to select workspace 3.',
+    run: async k => {
+      k.hud(HUD.l1);
+      await k.wait(500);
+      await swipeScrub(k, 1, 1000);       // 2 → 3
+      await k.wait(900);
+      k.caption('Tap with four fingers to switch to workspace 3.');
+      await k.wait(500);
+      await k.tap(()=>activate(sel.ws));
+      k.hud('');
+      await finishSwitch(k);
+      k.caption('The overview folds into Chrome. You’re on workspace 3.');
+      await k.wait(1700);
+    } },
+  { title:'Peek & cancel', estimate:5700,
+    caption:'Swipe up a little to peek at the overview.',
+    run: async k => {
+      await k.moveTo({x:1180,y:600}, 400);
+      k.hud(HUD.peek);
+      await k.swipe('up', 1300, p=>setOpenProgress(p), .3);
+      await k.wait(250);
+      k.caption('Lift your fingers early. Chrome stays on screen.');
+      k.hud('');
+      await springTo(0, {k});
+      await k.wait(1600);
+    } }
+];
+
+/* Start immediately so a click during DemoKit's normal 400ms startup delay cannot be lost.
+   Review links open as an interactive still. */
+kit = DemoKit.create({stage, reset:resetDemo, steps:STEPS, autoplay:false});
+if(!reviewing) kit.play();
+const dkState = stage.querySelector('.dk-layer .dk-state');
+let demoState = dkState.textContent, pausedEffects=[];
+stage.classList.toggle('demo-on', demoState!=='Interactive');
+new MutationObserver(()=>{
+  const s=dkState.textContent; if(s===demoState) return; demoState=s;
+  if(s==='Paused'){
+    pausedEffects=main.getAnimations({subtree:true}).filter(a=>a.playState==='running');
+    pausedEffects.forEach(a=>a.pause());
+  }
+  else { pausedEffects.forEach(a=>{ if(a.playState==='paused') a.play(); }); pausedEffects=[]; }
+  if(s==='Interactive') handover();
+  stage.classList.toggle('demo-on', s!=='Interactive');
+}).observe(dkState,{childList:true,characterData:true,subtree:true});
+</script>
+</body>
+</html>

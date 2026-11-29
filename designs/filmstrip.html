@@ -1,0 +1,1193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AeroOverview · Stage filmstrip</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:#fff}
+body{margin:0;background:#171e23;overflow:hidden}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}button:focus-visible,[tabindex]:focus-visible{outline:3px solid #b0d9ff;outline-offset:4px}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;transform:translate(-50%,-50%) scale(var(--fit,1));isolation:isolate}
+.screen{position:absolute;inset:0;overflow:hidden;isolation:isolate;background:#9b9e9b;--rise:0px}
+.wall{position:absolute;inset:0;width:100%;height:100%}
+.menu{position:absolute;top:0;left:0;right:0;height:38px;padding:0 28px;display:flex;align-items:center;gap:24px;color:#342f30;background:#fff6;font-size:17px;box-shadow:0 1px 0 #fff3;z-index:2}
+.menu svg{width:19px;height:21px;fill:currentColor}.menu strong{font-size:18px}.menu .end{margin-left:auto;display:flex;gap:17px;align-items:center;font-weight:540}.end svg{width:22px}.battery{display:inline-block;width:26px;height:13px;border:1.5px solid currentColor;border-radius:4px;position:relative}.battery:before{content:"";position:absolute;inset:2px;background:currentColor;border-radius:1px}.battery:after{content:"";position:absolute;left:26px;top:3px;width:2px;height:4px;border-radius:2px;background:currentColor}
+.desktop-window{position:absolute;left:6.8%;top:10.2%;width:44%;aspect-ratio:760/398;border-radius:15px;overflow:hidden;box-shadow:0 23px 55px #15242d42,0 0 0 1px #312e3833;filter:saturate(.86)}
+.art{display:block;width:100%;height:100%;pointer-events:none}
+.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,#2429380a 25%,#192a3810 43%,#0e222c3a 65%,#10232a8a);transition:opacity .3s}
+#inset{position:absolute;top:109px;right:63px;width:360px;color:white;filter:drop-shadow(0 6px 16px #26343a30)}
+#case{position:relative;width:360px;height:234px;overflow:hidden;border-radius:14px;box-shadow:0 0 0 2px #ffffff9c,0 0 0 6px #25282a;background:#14181c}
+#built{width:1512px;height:982px;transform-origin:0 0;transform:scale(.23809524)}
+#case:after{content:"";position:absolute;width:36px;height:5px;background:#202327;top:0;left:calc(50% - 18px);border-radius:0 0 3px 3px;pointer-events:none}
+.inset-name{width:100%;display:flex;align-items:center;gap:9px;margin-top:15px;font-size:16px;text-shadow:0 1px 5px #161b24a3}.inset-name b{font-weight:550}.inset-name .focus-state{margin-left:auto;font-size:14px}.signal{width:7px;height:7px;background:#bbefcc;border-radius:50%;box-shadow:0 0 0 3px #173c292b}.signal.off{opacity:.3}
+#dataset{position:absolute;top:49px;right:56px;display:flex;padding:4px;border:1px solid #ffffff80;border-radius:22px;background:#37404a47;backdrop-filter:blur(15px);font-size:16px;box-shadow:0 1px 5px #0001}#dataset button{border-radius:18px;padding:5px 17px;font-weight:550}#dataset [aria-pressed=true]{background:#fff;color:#293233;box-shadow:0 1px 5px #0002}
+.hud{position:absolute;inset:auto 0 0;height:480px;transform:translateY(var(--rise));will-change:transform;touch-action:none}
+.rail{position:absolute;inset:0;perspective:1700px;pointer-events:none}
+.card{--x:0px;--s:1;--angle:0deg;position:absolute;top:16px;width:566px;left:calc(50% - 283px);transform:translateX(var(--x)) scale(var(--s)) rotateY(var(--angle));transform-origin:center 52%;transition:transform .52s cubic-bezier(.18,.85,.25,1),opacity .35s;cursor:pointer;pointer-events:auto;user-select:none;border-radius:18px}
+.frame{position:relative;background:#3a484d;border:1px solid #ffffff82;border-radius:17px;padding:7px;aspect-ratio:1.96;box-shadow:0 20px 48px -8px #0b172359,0 2px 4px #15213254;transition:box-shadow .2s,background .2s}
+.picked .frame{outline:3px solid #fff;outline-offset:4px;background:#e9efec;box-shadow:0 22px 54px #10202770}
+.card:hover .frame,.card.demo-hover .frame,.dot:hover{border-color:white;box-shadow:0 0 0 2px #fffb,0 17px 40px #1721244a}
+.tiles{display:grid;width:100%;height:100%;overflow:hidden;border-radius:10px;gap:4px;background:#3e4b50;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.tile{min-width:0;min-height:0;position:relative;overflow:hidden;background:#efece5;cursor:grab;color:#263133}
+.tiles.multi{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.tiles.three .tile:first-child,.tiles.five .tile:first-child{grid-row:span 2}
+.win-name{position:absolute;bottom:5px;left:5px;max-width:calc(100% - 10px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 7px;border-radius:6px;background:#20272de8;color:white;font-size:13px;opacity:0;transition:opacity .15s}.tile:hover .win-name,.demo-hover .win-name,.tile:focus-visible .win-name,.multi .win-name{opacity:1}
+.tile:focus-visible{outline-offset:-4px;z-index:1}.empty-tile{display:grid;place-items:center;background:#617579;color:#edffff;font-size:24px}
+.caption{display:flex;align-items:center;justify-content:center;gap:12px;padding:21px 4px 0;text-shadow:0 2px 9px #0e252e90}.keycap{display:grid;place-items:center;min-width:40px;height:38px;padding:0 7px;border:1px solid #ffffffb0;border-radius:10px;color:white;background:#21353e54;font:650 25px/1 -apple-system,BlinkMacSystemFont,sans-serif}.picked .keycap{background:#fff;color:#253437;text-shadow:none}
+.card-name{font-size:27px;letter-spacing:-.75px;font-weight:590}.count{font-size:16px;color:#fff;letter-spacing:.1px}
+.empty-row{position:absolute;bottom:57px;left:50%;transform:translateX(-50%);display:flex;gap:7px;align-items:center;padding:7px 14px;border:1px solid #fff4;border-radius:30px;background:#1a2a305c;backdrop-filter:blur(18px)}.empty-row small{padding:0 9px 0 4px;font-size:15px;color:#f3f6f5}.dot{width:27px;height:27px;display:grid;place-items:center;background:#ffffff15;border:1px solid #ffffff42;border-radius:50%;font-weight:540;font-size:15px}.dot.chosen{background:white;color:#23343a}
+.drop .frame,.dot.drop{outline:4px solid #b1ffe1;outline-offset:4px}
+.nav{position:absolute;top:138px;width:44px;height:44px;border-radius:50%;border:1px solid #fff8;background:#25383ebf;font-size:32px;display:grid;place-items:center;line-height:1;z-index:12}.prev{left:25px}.next{right:25px}.nav:hover{background:#344a50}
+.grip{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);padding:15px 38px;touch-action:none;cursor:ns-resize}.grip:before{content:"";display:block;width:90px;height:6px;border-radius:8px;background:#ffffffbe}.screen.closed .hud{visibility:hidden}.screen.closed .shade{opacity:0}.screen.closed .grip{background:#24313780;border-radius:22px}
+.hints,.display-name{position:absolute;bottom:19px;font-size:16px;text-shadow:0 1px 5px #12222c;color:#f5f9f9}.hints{right:44px}.display-name{left:44px;display:flex;gap:10px;align-items:center}.display-icon{display:inline-block;width:20px;height:13px;border:1.7px solid currentColor;border-radius:3px;position:relative}.display-icon:after{content:"";position:absolute;width:10px;height:2px;left:3px;bottom:-4px;background:currentColor}
+.screen.closed .hints,.screen.closed .display-name{visibility:hidden}
+.toast{position:absolute;top:51px;left:50%;transform:translateX(-50%);border-radius:24px;background:#203139d9;color:white;padding:10px 20px;font-size:19px;opacity:0;transition:opacity .18s;pointer-events:none}.toast.show{opacity:1}
+#built .desktop-window{width:57%;left:8%}#built .hud{height:450px}#built .hints{display:none}
+
+#main .hud{bottom:46px}
+#main .grip{bottom:48px}
+#main .display-name,#main .hints{bottom:64px}
+.shade{transition:none}
+#inset,#dataset{opacity:var(--overview,0)}
+#stage:has(#main.closed) #inset,#stage:has(#main.closed) #dataset{visibility:hidden}
+#main .focused-desktop{pointer-events:none}
+#main.other-focus .focused-desktop{opacity:clamp(0,calc(1 - 2.8 * var(--overview,0)),1)}
+#main.other-focus .display-app,#main.other-focus .desktop-window:not(.focused-desktop){opacity:clamp(0,calc((var(--overview,0) - .35) * 2.5),1)}
+#main:not(.other-focus) .focused-desktop{display:none}
+#main .menu strong{display:grid}
+#main .menu strong span{grid-area:1/1}
+#stage .dk-caption{left:73%;top:424px;bottom:auto;max-width:40%;width:max-content}
+
+#stage .dk-pad{bottom:130px}
+#stage .dk-trail,#stage .dk-fingers{pointer-events:none}
+
+.demo-ghost{position:absolute;left:0;top:0;width:220px;aspect-ratio:760/398;z-index:50;overflow:hidden;border:2px solid #fff;border-radius:8px;pointer-events:none;box-shadow:0 9px 24px #15242d60}
+.tile.demo-lift{opacity:.5}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+.card{transition:none}.rail{opacity:var(--rail-alpha,1)}
+.card .frame{outline:3px solid rgba(255,255,255,var(--ring,0));outline-offset:4px}
+.frame>.tiles.with-floats{position:relative;display:flex;background:linear-gradient(145deg,#7f9490,#435e65)}
+.frame>.tiles.with-floats>.tile:not(.floats){flex:1}
+.frame>.tiles.with-floats>.floats{position:absolute;top:12%;left:18%;width:66%;height:70%;transform:none}
+.frame>.tiles.stacked-floats>.floats{top:calc(8% + 19% * var(--float-i));left:calc(6% + 30% * var(--float-i));width:61%;height:61%}
+.tile.floats{align-self:center;height:84%;border:1px solid #b3c4b5;border-radius:6px;box-shadow:0 8px 18px #0007;z-index:1;transform:scale(.94)}
+.float-badge{position:absolute;top:8px;right:8px;border-radius:12px;background:#233c35;color:#dcf7dd;padding:3px 9px;border:1px solid #9ec4ab;font-size:13px;font-weight:600}
+#main .empty-row{bottom:73px}
+.hints{display:none}
+#stage .grip{z-index:3}
+#stage .dk-caption{top:77px;left:45px;transform:none;max-width:670px;text-align:left;background:#18292eea;border-radius:12px;font-size:22px}
+#stage .dk-caption small{font-size:14px}
+#stage .dk-hud,.gesture-hint{position:absolute;top:auto;bottom:55px;left:50%;transform:translateX(-50%);padding:7px 18px;border-radius:26px;color:white;background:#203138e8;border:1px solid #cbdad680;font-size:17px;white-space:nowrap;pointer-events:none}
+.gesture-hint{display:none}
+#stage:has(.dk-state[data-interactive]) .gesture-hint{display:block}
+#main .grip{bottom:85px}
+#stage .dk-keys{top:48px}
+#detail{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:var(--detail,0);visibility:hidden}
+#detail.visible{visibility:visible}
+#detail .detail-title{position:absolute;left:58px;top:175px;max-width:1150px;text-shadow:0 2px 8px #1c3038a3}
+.detail-title h1{margin:0 0 9px;font-size:38px;font-weight:570;letter-spacing:-1.5px}
+.groups{display:flex;gap:9px;align-items:center;font-size:18px}
+.group,.state-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #ffffff66;border-radius:18px;padding:4px 10px;color:white;background:#283e45d9}
+.group small{opacity:.8;font-variant-numeric:tabular-nums}.app-icon{display:inline-grid;place-items:center;width:25px;height:25px;border-radius:6px;color:white;background:#697e85;border:1px solid #ffffff55;font:600 17px/1 Menlo,monospace}
+.app-icon[data-app=iTerm2]{background:#172626;color:#bcebbc}.app-icon[data-app=Cursor]{background:#25292d;color:#eee}
+.window-rail{position:absolute;left:0;right:0;top:295px;perspective:1700px}
+.window-card{position:absolute;width:650px;left:calc(50% - 325px);transform:translateX(var(--x)) scale(var(--s)) rotateY(var(--angle));transform-origin:50% 50%;cursor:pointer;text-align:left;user-select:none}
+.window-card .frame{padding:8px;aspect-ratio:2.16;transition:none;outline:3px solid rgba(255,255,255,var(--ring));outline-offset:4px}
+.window-card .art{border-radius:10px;background:#24353c}
+.window-card.floats .frame{background:#536969;box-shadow:0 18px 37px -4px #11272f9c}
+.window-card.floats .art{transform:translateY(-6px) scale(.95);box-shadow:0 10px 13px #071f2377}
+.window-card .float-badge{top:16px;right:28px;font-size:16px}
+.window-card .caption{justify-content:flex-start;gap:9px;padding:15px 4px 0;white-space:nowrap}
+.window-card .card-name{font-size:22px;overflow:hidden;text-overflow:ellipsis}
+.window-card .count{margin-left:auto;font-weight:600}
+#detail.active .window-card,#detail.active .actions,#detail.active .detail-title button{pointer-events:auto}
+.detail-title button:hover,.action-row button:hover{background:#526768}
+.detail-title button[aria-pressed=true]{border-color:#e2f1dc}
+.actions{position:absolute;bottom:147px;left:50%;width:1320px;transform:translateX(-50%);border-radius:20px;padding:17px 22px 19px;background:#24373bee;box-shadow:0 15px 42px #13252b4d;border:1px solid #bed1ca8a;color:#f6f8f4}
+.action-head{display:flex;align-items:center;gap:12px;font-size:22px;margin-bottom:13px}
+.action-head .bundle{font:15px Menlo,monospace;color:#c8d5ce}.state-chip{font-size:15px;margin-left:auto;border-color:#91a9a1;background:#3f5654}
+.action-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 16px}
+.action-row{display:flex;align-items:center;justify-content:space-between;gap:5px;border-top:1px solid #b0c6bb33;padding-top:5px;font-size:17px;min-height:31px}
+.action-row button{padding:3px 5px;border-radius:5px;background:#ffffff15;font:600 14px Menlo,monospace;color:#f0f6ed}
+.workspace-picker{position:absolute;right:0;bottom:100%;margin-bottom:8px;padding:14px 17px;background:#273d3ff5;border:1px solid #bdd6c9;border-radius:13px;box-shadow:0 10px 28px #14292966}
+.workspace-picker div{display:flex;align-items:center;gap:4px;margin:5px 0}
+.workspace-picker strong{min-width:170px;font-size:16px}.workspace-picker button{padding:4px;width:31px;background:#506968;border-radius:5px}
+.workspace-picker button:hover,.workspace-picker .drop{background:#d5ebda;color:#213c33}
+.action-row button:disabled{opacity:.35;cursor:default}.action-row .keys{display:flex;gap:3px}
+.empty-detail{text-align:center;font-size:27px;color:white;text-shadow:0 1px 9px #13282f}
+.receipt{position:absolute;left:50%;top:246px;transform:translateX(-50%);border-radius:24px;padding:7px 14px;background:#d8edd6;color:#243c30;font-size:18px;font-weight:560}
+.receipt:empty{display:none}.group .app-icon{width:21px;height:21px;font-size:14px}
+#dataset,#inset{z-index:3}.toast{z-index:4;top:125px}
+#stage .dk-pad{bottom:155px}
+#stage.swiping-down .dk-fingers{margin-bottom:255px}
+#stage.swiping-down .dk-trail{margin-top:-255px}
+#stage.swiping-windows .dk-fingers{margin-bottom:195px}
+#stage.swiping-windows .dk-trail{margin-top:-195px}
+#main .shade:after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,#13282ee8,#233c4273 70%);backdrop-filter:blur(5px);opacity:var(--detail,0)}
+#inset{opacity:calc(var(--overview,0) - var(--detail,0))}
+#stage.detail-view #inset{pointer-events:none}
+.destination{position:absolute;right:66px;top:108px;width:288px;padding:8px 10px 11px;border:1px solid #d7edd982;background:#2c413fee;border-radius:15px;color:#eef8ed;box-shadow:0 10px 30px #14292930}
+.destination .tiles{height:102px;margin-bottom:7px;background:#4b6360}
+.destination b{font-size:16px;font-weight:600}.destination small{float:right;font-size:15px}
+#stage .dk-cursor{display:none}
+#stage .dk-hud{transition:none}
+#stage .dk-layer{z-index:10}
+#stage .dk-bar .dk-ch{width:8px;background:linear-gradient(to right,#ffffff99 2px,transparent 2px)}
+@media(prefers-reduced-motion:reduce){.card,.window-card{animation:none!important}}
+</style>
+</head>
+<body><main id="stage" aria-label="AeroOverview stage filmstrip"><section id="main" class="screen closed" aria-label="External Display"></section><aside id="inset"><div id="case"><section id="built" class="screen closed" aria-label="Built-in Retina Display"></section></div><div class="inset-name"><span class="display-icon"></span><b>Built-in Retina Display</b><span class="focus-state"></span><i class="signal"></i></div></aside><div id="dataset" aria-label="Snapshot"><button data-set="today" aria-pressed="true">Today</button><button data-set="busy" aria-pressed="false">Busy</button></div><section id="detail" aria-label="Workspace detail" inert><header class="detail-title"><h1></h1><div class="groups"></div></header><div class="window-rail"></div><div class="receipt" role="status"></div><aside class="destination" hidden></aside><section class="actions" aria-label="Window actions"><div class="action-head"></div><div class="action-grid"></div><div class="workspace-picker" aria-label="Send to workspace" hidden></div></section></section><div class="gesture-hint"></div><output class="toast" aria-live="polite"></output></main>
+<script id="fixture" type="application/json">
+{
+  "_note": "Sanitized snapshot of the user's real AeroSpace state (titles generalized). 'today' is real; 'busy' is a plausible heavier day to stress-test the design.",
+  "monitors": [
+    {"id": 1, "name": "External Display", "kind": "external 24in 4K, main", "points": [1920, 1080]},
+    {"id": 2, "name": "Built-in Retina Display", "kind": "MacBook Pro 14in, notch", "points": [1512, 982]}
+  ],
+  "workspaces": {
+    "monitor1": ["1","2","3","4","5","A","B","E","G","I","M","N","O","P","Q","R","S","T","U","W","X","Y","Z"],
+    "monitor2": ["6","7","8","9","C","D","F","V"],
+    "focused": "F",
+    "visible": {"monitor1": "3", "monitor2": "F"}
+  },
+  "today": [
+    {"ws": "1", "app": "Zen", "bundle": "app.zen-browser.zen", "title": "Account settings — Zen"},
+    {"ws": "2", "app": "iTerm2", "bundle": "com.googlecode.iterm2", "title": "MAC · ~"},
+    {"ws": "3", "app": "Google Chrome", "bundle": "com.google.Chrome", "title": "Research notes — Google Chrome"},
+    {"ws": "D", "app": "Claude", "bundle": "com.anthropic.claudefordesktop", "title": "Claude"},
+    {"ws": "F", "app": "T3 Code (Nightly)", "bundle": "t3code", "title": "AeroSpace Workspace Overview Tool"},
+    {"ws": "W", "app": "Notion", "bundle": "notion.id", "title": "Budget"}
+  ],
+  "busy": [
+    {"ws": "1", "app": "Zen", "title": "GitHub — pull requests"},
+    {"ws": "1", "app": "Zen", "title": "Docs — SwiftUI"},
+    {"ws": "2", "app": "iTerm2", "title": "zsh — ~/code/api"},
+    {"ws": "2", "app": "iTerm2", "title": "htop"},
+    {"ws": "2", "app": "Cursor", "title": "server.ts — api"},
+    {"ws": "3", "app": "Google Chrome", "title": "Research notes"},
+    {"ws": "4", "app": "Figma", "title": "Overview — explorations"},
+    {"ws": "5", "app": "Spotify", "title": "Deep Focus"},
+    {"ws": "D", "app": "Claude", "title": "Claude"},
+    {"ws": "F", "app": "T3 Code (Nightly)", "title": "AeroSpace Workspace Overview Tool"},
+    {"ws": "F", "app": "iTerm2", "title": "swift build"},
+    {"ws": "6", "app": "Slack", "title": "#general"},
+    {"ws": "7", "app": "Mail", "title": "Inbox"},
+    {"ws": "W", "app": "Notion", "title": "Budget"},
+    {"ws": "W", "app": "Notion", "title": "Reading list"},
+    {"ws": "M", "app": "Messages", "title": "Messages"}
+  ]
+}
+</script>
+<script>
+/* AeroOverview DemoKit — shared "video-style" autoplay walkthrough for every design mockup.
+ *
+ * Inline this whole file into your design's <script> (designs must stay single-file), then:
+ *
+ *   DemoKit.create({
+ *     stage: document.querySelector('#stage'),   // the 16:9 element that is scaled to fit; overlays are placed inside it
+ *     reset: () => { ...restore the initial state: desktop on workspace F, overview closed, today data... },
+ *     steps: [                                    // the shared storyboard (see STORYBOARD below); each step is a chapter
+ *       { title: 'Working in F', caption: 'You are working in workspace F on the main display.', run: async k => { await k.wait(1800); } },
+ *       { title: 'Swipe up', caption: 'Four fingers up — the overview follows your fingers.', run: async k => {
+ *           await k.swipe('up', 900, p => myDesign.setOpenProgress(p));   // drive YOUR entry transition with progress 0→1
+ *           await myDesign.settleOpen();                                    // spring to fully open
+ *       } },
+ *       ...
+ *     ],
+ *   });
+ *
+ * Helpers on `k` (all honour pause and fast-forward; always use k.wait instead of setTimeout):
+ *   k.wait(ms)                       pause-aware sleep
+ *   k.caption(text)                  replace the caption (the step's `caption` is shown automatically)
+ *   k.moveTo(target, ms=700)         glide the fake cursor; target = Element | {x, y} in stage px (unscaled stage coords)
+ *   k.hover(target)                  moveTo + dispatch pointerover/mouseover/mouseenter/pointermove
+ *   k.click(target)                  moveTo + press animation + dispatch pointerdown/mousedown/pointerup/mouseup/click
+ *   k.key(key, opts)                 show a keycap toast and dispatch keydown/keyup on document (opts: {shiftKey, code, target})
+ *   k.type('W')                      k.key for each character
+ *   k.drag(from, to, ms=1100, hooks) cursor drag with pointer + mouse events; if your design uses its own drag logic,
+ *                                    pass hooks {start(fromEl), move(x, y, p), drop(toEl)} and they are called instead
+ *   k.swipe(dir, ms, onProgress, amount=1)  four-finger trackpad indicator moving 'up'|'down'|'left'|'right'; calls
+ *                                    onProgress(p) every frame with eased, finger-like progress 0→amount (springs are your job)
+ *   k.tap(onTap)                     four-finger tap ("go") indicator; onTap() fires at the press
+ *   k.hud(text)                      gesture hint chip ("← → workspaces · tap to go · ↓ close"); k.hud('') hides it
+ *   k.center(el)                     {x, y} centre of an element in stage coords
+ *   k.fast                           true while fast-forwarding to a chapter — skip long CSS transitions if you can
+ *
+ * Gallery control: window.postMessage({aeroDemo: 'play'|'pause'|'stop'|'restart'}) — the gallery uses this.
+ * The page autoplays and loops by default; any real user input (mouse down / key press not generated by the kit)
+ * pauses the demo and hands control to the user ("Interactive" state); the ▶ button resumes.
+ *
+ * STORYBOARD v2 + gesture model: see ../GESTURES.md (it supersedes the v1 list below).
+ * STORYBOARD v1 (same for every design so they compare 1:1; ~30 s; adapt wording to your design):
+ *   1. Desktop        — normal macOS desktop on workspace F (T3 Code window), overview closed.
+ *   2. Swipe up       — k.swipe('up') drives your entry transition 1:1, then settles open.
+ *   3. Tour           — cursor sweeps over the layout; captions explain where monitors, occupied and empty workspaces are.
+ *   4. Hover          — hover workspace 2 (iTerm2), show hover state.
+ *   5. Keyboard       — ArrowRight ×2, then type "W" to jump to the Notion workspace (selection visibly moves).
+ *   6. Move a window  — drag the iTerm2 window from workspace 2 onto empty workspace 4 (or your design's equivalent).
+ *   7. Switch         — click workspace 3 (Chrome): overview closes into the desktop of workspace 3.
+ *   8. Peek & cancel  — swipe up only ~30% then back down: the overview springs back closed (shows it is interruptible).
+ *   Use the `busy` dataset only if your design's reset() supports it; the default story uses `today`.
+ */
+(function () {
+  'use strict';
+  const css = `
+  .dk-layer{position:absolute;inset:0;pointer-events:none;z-index:2147483000;font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+  .dk-cursor{position:absolute;left:0;top:0;width:26px;height:26px;transform:translate(-3px,-2px);transition:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+  .dk-cursor svg{width:26px;height:26px;display:block}
+  .dk-cursor.press::after{content:"";position:absolute;left:-14px;top:-14px;width:30px;height:30px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.9);animation:dk-ping .45s ease-out forwards}
+  @keyframes dk-ping{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
+  .dk-fingers{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);display:flex;gap:16px;opacity:0;transition:opacity .2s}
+  .dk-fingers i{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 18px rgba(0,0,0,.35);
+    backdrop-filter:blur(4px)}
+  .dk-fingers i:nth-child(1),.dk-fingers i:nth-child(4){margin-top:14px}
+  .dk-trail{position:absolute;left:50%;width:4px;transform:translateX(-50%);border-radius:2px;background:linear-gradient(to top,rgba(255,255,255,0),rgba(255,255,255,.6));opacity:0}
+  .dk-pad{position:absolute;right:28px;bottom:86px;width:150px;height:96px;border-radius:12px;background:rgba(20,20,24,.55);
+    border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(10px);opacity:0;transition:opacity .2s}
+  .dk-pad b{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}
+  .dk-pad span{position:absolute;left:0;right:0;bottom:-22px;text-align:center;color:#fff;font-size:12px;text-shadow:0 1px 3px #000}
+  .dk-keys{position:absolute;left:50%;top:6%;transform:translateX(-50%);display:flex;gap:8px}
+  .dk-key{min-width:54px;padding:10px 14px;border-radius:12px;background:rgba(250,250,252,.95);color:#111;text-align:center;
+    font:600 22px/1 ui-monospace,SFMono-Regular,Menlo,monospace;box-shadow:0 4px 0 rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.35);
+    animation:dk-key 1.1s ease forwards}
+  @keyframes dk-key{0%{transform:translateY(-8px) scale(.9);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+  .dk-hud{position:absolute;left:50%;top:13%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);
+    border:1px solid rgba(255,255,255,.3);color:#fff;font-size:13px;letter-spacing:.02em;backdrop-filter:blur(10px);transition:opacity .2s;white-space:nowrap}
+  .dk-caption{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);max-width:70%;padding:10px 18px;border-radius:12px;
+    background:rgba(12,12,16,.78);color:#fff;text-align:center;font-size:20px;backdrop-filter:blur(12px);box-shadow:0 8px 30px rgba(0,0,0,.35);
+    transition:opacity .25s}
+  .dk-caption small{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-bottom:2px}
+  .dk-bar{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:12px;padding:0 16px;
+    background:linear-gradient(to top,rgba(0,0,0,.7),rgba(0,0,0,0));pointer-events:auto;color:#fff;opacity:.92}
+  .dk-bar button{all:unset;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;font-size:15px}
+  .dk-bar button:hover{background:rgba(255,255,255,.15)}
+  .dk-track{position:relative;flex:1;height:22px;display:flex;align-items:center;cursor:pointer}
+  .dk-rail{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
+  .dk-fill{position:absolute;left:0;height:4px;border-radius:2px;background:#fff}
+  .dk-ch{position:absolute;top:3px;width:2px;height:16px;background:rgba(255,255,255,.55)}
+  .dk-ch:hover::after{content:attr(data-t);position:absolute;bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    background:rgba(0,0,0,.8);padding:3px 7px;border-radius:6px;font-size:12px}
+  .dk-label{font-size:13px;opacity:.85;min-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dk-state{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.15)}
+  `;
+
+  const CURSOR = '<svg viewBox="0 0 26 26"><path d="M4 2 L4 21 L9 16.5 L12.5 24 L16 22.5 L12.6 15.2 L19 15.2 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function fingerEase(t) { return 1 - Math.pow(1 - t, 2.2); }
+
+  function create(opts) {
+    const stage = opts.stage;
+    if (!stage) throw new Error('DemoKit: stage element required');
+    if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
+    if (!document.getElementById('dk-style')) {
+      const s = document.createElement('style'); s.id = 'dk-style'; s.textContent = css; document.head.appendChild(s);
+    }
+    const layer = document.createElement('div'); layer.className = 'dk-layer';
+    layer.innerHTML = `
+      <div class="dk-trail"></div>
+      <div class="dk-fingers"><i></i><i></i><i></i><i></i></div>
+      <div class="dk-pad"><b></b><b></b><b></b><b></b><span>trackpad</span></div>
+      <div class="dk-keys"></div>
+      <div class="dk-hud" style="opacity:0"></div>
+      <div class="dk-caption" style="opacity:0"><small></small><span></span></div>
+      <div class="dk-cursor">${CURSOR}</div>
+      <div class="dk-bar">
+        <button class="dk-play" title="Play / pause (demo)">❚❚</button>
+        <button class="dk-restart" title="Restart">↺</button>
+        <div class="dk-track"><div class="dk-rail"></div><div class="dk-fill"></div></div>
+        <span class="dk-label"></span><span class="dk-state">Demo</span>
+      </div>`;
+    stage.appendChild(layer);
+    const $ = sel => layer.querySelector(sel);
+    const cursor = $('.dk-cursor'), fingers = $('.dk-fingers'), pad = $('.dk-pad'), trail = $('.dk-trail');
+    const keys = $('.dk-keys'), hudEl = $('.dk-hud'), caption = $('.dk-caption'), playBtn = $('.dk-play'), fill = $('.dk-fill');
+    const label = $('.dk-label'), stateEl = $('.dk-state'), track = $('.dk-track');
+    const steps = opts.steps || [];
+    const durations = steps.map(s => s.estimate || 3500);
+    const total = durations.reduce((a, b) => a + b, 0);
+    let starts = []; durations.reduce((acc, d) => { starts.push(acc); return acc + d; }, 0);
+    steps.forEach((s, i) => {
+      const m = document.createElement('div'); m.className = 'dk-ch'; m.dataset.t = `${i + 1}. ${s.title}`;
+      m.style.left = (starts[i] / total * 100) + '%';
+      m.addEventListener('click', e => { e.stopPropagation(); jump(i); });
+      track.appendChild(m);
+    });
+
+    let paused = false, stopped = false, generation = 0, fast = false, current = 0;
+    let pos = { x: 0, y: 0 }, synthetic = 0, pressed = false, lastHover = null, started = false, autoCancelled = false;
+
+    function stageScale() {
+      const r = stage.getBoundingClientRect();
+      return { sx: r.width / stage.offsetWidth || 1, sy: r.height / stage.offsetHeight || 1, r };
+    }
+    function toStage(el) {
+      const { sx, sy, r } = stageScale(); const b = el.getBoundingClientRect();
+      return { x: (b.left + b.width / 2 - r.left) / sx, y: (b.top + b.height / 2 - r.top) / sy };
+    }
+    function toClient(p) {
+      const { sx, sy, r } = stageScale(); return { x: r.left + p.x * sx, y: r.top + p.y * sy };
+    }
+    function point(t) { return t instanceof Element ? toStage(t) : t; }
+    function setCursor(p) { pos = p; cursor.style.transform = `translate(${p.x - 3}px,${p.y - 2}px)`; }
+
+    const guard = gen => { if (gen !== generation) throw { dkAbort: true }; };
+    async function wait(ms, gen = generation) {
+      if (fast) { guard(gen); return; }
+      let left = ms, last = performance.now();
+      while (left > 0) {
+        await new Promise(r => requestAnimationFrame(r));
+        guard(gen);
+        const now = performance.now();
+        if (!paused) left -= now - last;
+        last = now;
+      }
+    }
+    async function tween(ms, fn, gen = generation) {
+      if (fast) { fn(1); guard(gen); return; }
+      let t = 0, last = performance.now();
+      while (t < ms) {
+        await new Promise(r => requestAnimationFrame(r));
+        guard(gen);
+        const now = performance.now();
+        if (!paused) t += now - last;
+        last = now;
+        fn(Math.min(1, t / ms));
+      }
+    }
+    function dispatch(el, type, p, extra = {}) {
+      if (!el) return;
+      const c = toClient(p);
+      const init = Object.assign({ bubbles: true, cancelable: true, composed: true, clientX: c.x, clientY: c.y, view: window, button: 0,
+        buttons: /down/.test(type) || (/move/.test(type) && pressed) ? 1 : 0, pointerId: 1, pointerType: 'mouse', isPrimary: true }, extra);
+      synthetic++;
+      try {
+        const Ctor = type.startsWith('pointer') ? PointerEvent : MouseEvent;
+        el.dispatchEvent(new Ctor(type, init));
+      } finally { synthetic--; }
+    }
+    function elAt(p) {
+      const c = toClient(p);
+      layer.style.display = 'none';
+      const el = document.elementFromPoint(c.x, c.y);
+      layer.style.display = '';
+      return el;
+    }
+
+    const k = {
+      get fast() { return fast; },
+      wait: ms => wait(ms),
+      center: el => toStage(el),
+      caption(text, kicker) {
+        caption.style.opacity = text ? 1 : 0;
+        caption.querySelector('span').textContent = text || '';
+        caption.querySelector('small').textContent = kicker || `${current + 1} / ${steps.length} · ${steps[current]?.title || ''}`;
+      },
+      async moveTo(target, ms = 700) {
+        const from = { ...pos }, to = point(target);
+        await tween(ms, t => { const e = ease(t); setCursor({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }); });
+      },
+      async hover(target, ms) {
+        await k.moveTo(target, ms);
+        const el = target instanceof Element ? target : elAt(pos);
+        if (lastHover && lastHover !== el) ['pointerout', 'pointerleave', 'mouseout', 'mouseleave'].forEach(t => dispatch(lastHover, t, pos));
+        lastHover = el;
+        ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove'].forEach(t => dispatch(el, t, pos));
+        await wait(250);
+      },
+      async click(target, ms) {
+        await k.moveTo(target, ms);
+        const el = target instanceof Element ? target : elAt(pos);
+        cursor.classList.remove('press'); void cursor.offsetWidth; cursor.classList.add('press');
+        dispatch(el, 'pointerdown', pos); dispatch(el, 'mousedown', pos);
+        await wait(110);
+        pressed = false;
+        dispatch(el, 'pointerup', pos); dispatch(el, 'mouseup', pos); dispatch(el, 'click', pos);
+        await wait(250);
+      },
+      async key(key, o = {}) {
+        const label = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Enter: '↩', Escape: 'esc', ' ': 'space' }[key] || key;
+        if (!fast) {
+          const cap = document.createElement('div'); cap.className = 'dk-key'; cap.textContent = (o.shiftKey ? '⇧ ' : '') + label;
+          keys.appendChild(cap); setTimeout(() => cap.remove(), 1150);
+        }
+        const target = o.target || document.activeElement || document.body;
+        const init = { key, code: o.code || (key.length === 1 ? (/\d/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase()) : key),
+          shiftKey: !!o.shiftKey, bubbles: true, cancelable: true };
+        synthetic++;
+        try { target.dispatchEvent(new KeyboardEvent('keydown', init)); target.dispatchEvent(new KeyboardEvent('keyup', init)); }
+        finally { synthetic--; }
+        await wait(o.after ?? 450);
+      },
+      async type(text) { for (const ch of text) await k.key(ch); },
+      async drag(from, to, ms = 1100, hooks) {
+        await k.moveTo(from, 600);
+        const fromEl = from instanceof Element ? from : elAt(pos);
+        const start = { ...pos }, end = point(to);
+        cursor.classList.remove('press'); void cursor.offsetWidth; cursor.classList.add('press');
+        pressed = true;
+        if (hooks && hooks.start) hooks.start(fromEl); else { dispatch(fromEl, 'pointerdown', pos); dispatch(fromEl, 'mousedown', pos); }
+        await wait(160);
+        await tween(ms, t => {
+          const e = ease(t); setCursor({ x: start.x + (end.x - start.x) * e, y: start.y + (end.y - start.y) * e - Math.sin(e * Math.PI) * 30 });
+          if (hooks && hooks.move) hooks.move(pos.x, pos.y, e);
+          else { const el = elAt(pos) || fromEl; dispatch(el, 'pointermove', pos); dispatch(el, 'mousemove', pos); }
+        });
+        const toEl = to instanceof Element ? to : elAt(pos);
+        pressed = false;
+        if (hooks && hooks.drop) hooks.drop(toEl);
+        else { dispatch(toEl, 'pointerup', pos); dispatch(toEl, 'mouseup', pos); }
+        await wait(350);
+      },
+      async swipe(dir, ms = 900, onProgress = () => {}, amount = 1) {
+        // dir: 'up' | 'down' | 'left' | 'right'. onProgress(p) gets finger-like eased progress 0→amount every frame.
+        const dots = [...pad.querySelectorAll('b')];
+        const vertical = dir === 'up' || dir === 'down';
+        const sign = dir === 'up' || dir === 'left' ? -1 : 1;
+        pad.style.opacity = 1; fingers.style.opacity = 1; trail.style.opacity = .8;
+        const W = stage.offsetWidth, H = stage.offsetHeight;
+        const travel = vertical ? H * 0.22 : W * 0.16;
+        const baseY = H * 0.86, baseX = W * 0.5;
+        await tween(ms, t => {
+          const e = fingerEase(t) * amount, d = sign * e * travel;
+          fingers.style.transform = vertical ? `translateX(-50%) translateY(${d}px)` : `translateX(calc(-50% + ${d}px))`;
+          if (vertical) {
+            Object.assign(trail.style, { left: '50%', width: '4px', top: (sign < 0 ? baseY + d - 10 : baseY - 10) + 'px', height: Math.abs(d) + 'px',
+              background: `linear-gradient(to ${sign < 0 ? 'top' : 'bottom'},rgba(255,255,255,0),rgba(255,255,255,.6))` });
+          } else {
+            Object.assign(trail.style, { top: (baseY + 8) + 'px', height: '4px', left: (sign < 0 ? baseX + d : baseX) + 'px', width: Math.abs(d) + 'px',
+              background: `linear-gradient(to ${sign < 0 ? 'left' : 'right'},rgba(255,255,255,0),rgba(255,255,255,.6))` });
+          }
+          dots.forEach((dot, i) => {
+            const x0 = 30 + i * 28, y0 = 44 + (i % 3 ? -4 : 4);
+            dot.style.left = (vertical ? x0 : x0 + sign * e * 34 - 0) + 'px';
+            dot.style.top = (vertical ? y0 + sign * e * 26 : y0) + 'px';
+          });
+          onProgress(e);
+        });
+        await wait(120);
+        pad.style.opacity = 0; fingers.style.opacity = 0; trail.style.opacity = 0;
+        fingers.style.transform = 'translateX(-50%)';
+        trail.style.transform = '';
+      },
+      async tap(onTap = () => {}) {
+        // Four-finger tap ("go"): fingers press and lift in place with a ripple.
+        const dots = [...pad.querySelectorAll('b')];
+        dots.forEach((dot, i) => { dot.style.left = (30 + i * 28) + 'px'; dot.style.top = (44 + (i % 3 ? -4 : 4)) + 'px'; });
+        pad.style.opacity = 1; fingers.style.opacity = 1;
+        fingers.style.transform = 'translateX(-50%) scale(1)';
+        await tween(140, t => { fingers.style.transform = `translateX(-50%) scale(${1 - .18 * t})`; });
+        if (!fast) {
+          const ring = document.createElement('div');
+          Object.assign(ring.style, { position: 'absolute', left: '50%', bottom: '14%', width: '160px', height: '60px', marginLeft: '-80px',
+            borderRadius: '40px', border: '2px solid rgba(255,255,255,.85)', animation: 'dk-ping .5s ease-out forwards' });
+          layer.appendChild(ring); setTimeout(() => ring.remove(), 520);
+        }
+        onTap();
+        await tween(160, t => { fingers.style.transform = `translateX(-50%) scale(${.82 + .18 * t})`; });
+        await wait(160);
+        pad.style.opacity = 0; fingers.style.opacity = 0; fingers.style.transform = 'translateX(-50%)';
+      },
+      hud(text) {
+        // Gesture hint chip: what the next release/tap will do (e.g. "← → workspaces · tap to go · ↓ close"). '' hides.
+        hudEl.style.opacity = text ? 1 : 0; if (text) hudEl.textContent = text;
+      },
+    };
+
+    function setState(s) {
+      stateEl.textContent = s; playBtn.textContent = s === 'Demo' ? '❚❚' : '▶';
+    }
+    let stepElapsed = 0, lastTick = performance.now();
+    function progressLoop() {
+      const now = performance.now();
+      if (!stopped && !paused) stepElapsed += now - lastTick;
+      lastTick = now;
+      if (!stopped && !paused) {
+        const el = Math.min(durations[current] || 0, stepElapsed);
+        fill.style.width = (((starts[current] || 0) + el) / total * 100) + '%';
+      }
+      requestAnimationFrame(progressLoop);
+    }
+    requestAnimationFrame(progressLoop);
+
+    function clearOverlays() {
+      // An aborted swipe/keypress (pause → jump, takeover, restart) must not leave indicators on screen.
+      pad.style.opacity = 0; fingers.style.opacity = 0; trail.style.opacity = 0;
+      fingers.style.transform = 'translateX(-50%)';
+      keys.textContent = '';
+      hudEl.style.opacity = 0;
+      cursor.classList.remove('press');
+    }
+    async function runFrom(index) {
+      const gen = ++generation;
+      started = true;
+      stopped = false; paused = false; setState('Demo');
+      clearOverlays(); cursor.style.opacity = 1; lastHover = null;
+      try {
+        fast = true;
+        try { await opts.reset?.(); } catch (e) { console.error(e); }
+        setCursor({ x: stage.offsetWidth * 0.62, y: stage.offsetHeight * 0.55 });
+        for (let i = 0; i < index; i++) { current = i; await steps[i].run(k); guard(gen); }
+        fast = false;
+        for (let i = index; i < steps.length; i++) {
+          current = i; stepElapsed = 0;
+          label.textContent = `${i + 1}. ${steps[i].title}`;
+          k.caption(steps[i].caption || '');
+          await steps[i].run(k);
+          guard(gen);
+          await wait(500);
+        }
+        k.caption('');
+        await wait(1200);
+        if (opts.loop !== false) runFrom(0);
+      } catch (e) {
+        if (gen === generation) fast = false;
+        if (!(e && e.dkAbort)) { console.error('DemoKit step failed', e); setState('Error'); }
+      }
+    }
+    function jump(i) { runFrom(i); }
+    function stop() { generation++; stopped = true; fast = false; setState('Interactive'); caption.style.opacity = 0; cursor.style.opacity = 0; clearOverlays(); }
+    function play() { cursor.style.opacity = 1; if (stopped || !started) runFrom(0); else { paused = false; setState('Demo'); } }
+    function pause() {
+      // A pause that arrives before autoplay starts (e.g. gallery hides this frame) must win over the delayed start.
+      if (!started) { autoCancelled = true; paused = true; setState('Paused'); return; }
+      if (!stopped) { paused = true; setState('Paused'); }
+    }
+
+    playBtn.addEventListener('click', e => { e.stopPropagation(); if (stopped || paused) play(); else pause(); });
+    $('.dk-restart').addEventListener('click', e => { e.stopPropagation(); cursor.style.opacity = 1; runFrom(0); });
+    track.addEventListener('click', e => {
+      const r = track.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * total;
+      let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t) i++; cursor.style.opacity = 1; jump(i);
+    });
+    const userInput = e => {
+      if (synthetic || layer.contains(e.target) || e.target.closest?.('.dk-bar')) return;
+      if (!e.isTrusted) return;
+      if (!stopped) stop();
+    };
+    ['pointerdown', 'keydown', 'wheel'].forEach(t => window.addEventListener(t, userInput, true));
+    window.addEventListener('message', e => {
+      const a = e.data && e.data.aeroDemo;
+      if (a === 'play') play(); else if (a === 'pause') pause(); else if (a === 'stop') stop(); else if (a === 'restart') { cursor.style.opacity = 1; runFrom(0); }
+    });
+
+    if (opts.autoplay !== false) setTimeout(() => { if (!autoCancelled && !started) runFrom(0); }, 400); else stop();
+    return { play, pause, stop, restart: () => runFrom(0), k };
+  }
+
+  window.DemoKit = { create };
+})();
+</script>
+<script>
+'use strict';
+const data=JSON.parse(document.querySelector('#fixture').textContent);
+const stage=document.querySelector('#stage');
+const monitors=[document.querySelector('#main'),document.querySelector('#built')];
+const names=[data.workspaces.monitor1,data.workspaces.monitor2];
+const bundleNames = Object.fromEntries(data.today.map(w => [w.app, w.bundle]));
+Object.assign(bundleNames, {Cursor:'com.todesktop.230313mzl4w4u92', Figma:'com.figma.Desktop', Spotify:'com.spotify.client', Slack:'com.tinyspeck.slackmacgap', Mail:'com.apple.mail', Messages:'com.apple.MobileSMS'});
+const floats = ['Finder','iTerm2','Spotify','Postman','Zed','Excel','Numbers','Word'];
+function freshSnapshots() {
+ return Object.fromEntries(['today','busy'].map(key => [key, data[key].map((w,i) => ({
+   ...w, id:key+i, bundle:w.bundle || bundleNames[w.app], floating:floats.includes(w.app) || w.title.includes('DevTools'),
+   layout:'tiles', fullscreen:false, size:100, joined:''
+ }))]));
+}
+let snapshots, dataset, visible, selected, focus, frontWindow, browsing, historyWS;
+const closedScrubEnabled=new URLSearchParams(location.search).get('closed_horizontal')==='workspace';
+let sendTarget=null, visualScrub=null;
+let level=0, depth=0, detailWS='2', winId=null, appFilter='', dragId=null, confirmId=null, receipt='';
+let spring=0, scrubSpring=0, toastTimer, gesture=null, wheelTimer, wheel=null, ignoreClick=0, demo;
+const windowsIn=ws=>snapshots[dataset].filter(w=>w.ws===ws);
+const owner=ws=>names.findIndex(list=>list.includes(ws));
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const details=()=>appFilter?snapshots[dataset].filter(w=>w.bundle===appFilter):windowsIn(detailWS);
+const currentWin=()=>details().find(w=>w.id===winId);
+const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const apple='<svg viewBox="0 0 24 24"><path d="M16.3 1c.2 1.7-.5 3-1.4 4-1 1.1-2.4 1.6-3.6 1.5-.2-1.6.6-3.1 1.5-4C13.8 1.5 15.3.9 16.3 1ZM20.2 17.2c-.5 1.2-.8 1.8-1.5 2.9-.9 1.3-2 3-3.5 3-1.3 0-1.7-.9-3.4-.9s-2.2.9-3.5.9c-1.4.1-2.6-1.5-3.5-2.8-2.5-3.5-3.2-8.4-.9-11.5 1.5-2.1 4-2.8 6.2-2 1 .4 1.6.6 2 .6.6 0 1.3-.3 2.4-.7 1.9-.6 4.2-.2 5.7 1.7-3.5 1.8-3.1 7.7 0 8.8Z"/></svg>';
+function shell(m,i){
+ m.innerHTML='<canvas class="wall" aria-hidden="true"></canvas><div class="menu">'+apple+'<strong></strong><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span><span class="end"><svg viewBox="0 0 24 20" fill="none"><path d="M2 6q10-8 20 0m-17 4q7-6 14 0m-11 4q4-4 8 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.5"/></svg><i class="battery"></i>Sat Nov 28 &nbsp; 9:41 AM</span></div><div class="desktop-window"></div><div class="shade"></div><div class="hud"><div class="rail"></div><button class="nav prev" aria-label="Previous workspace">‹</button><button class="nav next" aria-label="Next workspace">›</button><div class="empty-row"></div></div><div class="display-name"><i class="display-icon"></i>'+safe(data.monitors[i].name)+'</div><div class="hints">← → &nbsp; Browse &emsp; ↵ &nbsp; Switch &emsp; esc &nbsp; Close</div><button class="grip" aria-label="Drag to navigate levels, or click to advance"></button>';
+ if(i===0){
+   const desk=m.querySelector('.desktop-window');
+   const focused=desk.cloneNode(false);focused.classList.add('focused-desktop');desk.after(focused);
+   m.querySelector('.menu strong').innerHTML='<span class="display-app"></span><span class="focused-desktop"></span>';
+ }
+ m.querySelector('.prev').onclick=()=>step(-1,i);
+ m.querySelector('.next').onclick=()=>step(1,i);
+ landscape(m.querySelector('canvas'),i);
+}
+function landscape(canvas,variant){
+ const W=1440,H=810;canvas.width=W;canvas.height=H;
+ const ctx=canvas.getContext('2d'),sky=ctx.createLinearGradient(0,0,0,H);
+ [['#8197a9',0],['#e2bbb5',.29],['#f1d4bb',.52],['#a9c0bc',.77]].forEach(([c,p])=>sky.addColorStop(p,c));ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ const glow=ctx.createRadialGradient(1050,276,0,1050,276,610);glow.addColorStop(0,'#ffefd9b0');glow.addColorStop(1,'#fff1d100');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+ const hash=n=>{const v=Math.sin(n*127.1+variant*22)*43758.54;return v-Math.floor(v)};
+ const noise=t=>{const k=Math.floor(t),f=t-k;return hash(k)+(hash(k+1)-hash(k))*f};
+ const ridges=[
+ [342,68,630,'#d0bdba','#dcc9bf'],[357,114,743,'#bdadb1','#dbbdba'],[384,145,680,'#9e9aa5','#d3b7ae'],[429,145,598,'#92929e','#c0acaf'],[490,135,680,'#808b95','#a8a6a6'],[537,126,882,'#6d8388','#98a3a0'],[632,130,650,'#57747a','#809493'],[715,112,684,'#48636b','#668285'],[828,144,814,'#354f59','#536b70']];
+ ridges.forEach(([base,amp,span,shade,lit],layer)=>{
+ const off=37+layer*14.53;
+ const height=x=>base+amp*(noise(x/span+off)*1.42+noise(x/(span*.36)+off*3)*.49+noise(x/50+off)*.14+noise(x/13+off)*.037-.83);
+ const ridge=new Path2D();ridge.moveTo(0,H);for(let x=0;x<=W;x+=2)ridge.lineTo(x,height(x));ridge.lineTo(W,H);ridge.closePath();ctx.fillStyle=shade;ctx.fill(ridge);
+ ctx.save();ctx.clip(ridge);
+ for(let x=-20;x<W;x+=3){const y=height(x),slope=(height(x+5)-height(x-5))/10;
+ const g=ctx.createLinearGradient(0,y,0,y+amp*1.35);g.addColorStop(0,lit);g.addColorStop(1,shade);
+ ctx.fillStyle=g;ctx.globalAlpha=Math.min(.94,Math.max(.05,.39+slope*.63+noise(x/80+off)*.22));
+ ctx.beginPath();ctx.moveTo(x,y-1);ctx.lineTo(x+4,height(x+3)-1);const shift=amp*(.62+noise(x/90+off)*.35);
+ ctx.lineTo(x+shift+4,y+amp*1.6);ctx.lineTo(x+shift,y+amp*1.6);ctx.fill()}
+ ctx.restore();
+ });
+}
+const rect=(x,y,w,h,fill,r=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'"/>';
+const label=(x,y,value,size=14,color='#293531',weight=450,face='-apple-system,Arial,sans-serif')=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+size+'" font-weight="'+weight+'" font-family="'+face+'">'+safe(value)+'</text>';
+const rule=(x,y,w,col='#d1d2c9')=>rect(x,y,w,1,col);
+function contours(){
+ let s=rect(430,108,303,249,'#d7dfce');
+ s+='<g transform="translate(430 108)"><svg width="303" height="249" viewBox="0 0 303 249">';
+ for(let i=0;i<29;i++){
+ const pts=[];
+ for(let k=0;k<=120;k++){const a=k*Math.PI/60,r=i*6.7+3,warp=1+.16*Math.sin(3*a+.5)+.11*Math.cos(5*a+i*.035)+.075*Math.sin(2*a+i*.045);
+ pts.push((154+r*warp*Math.cos(a)*1.45+i*.85).toFixed(1)+','+(121+r*warp*Math.sin(a)*.81-i*.7+(r*.2)*Math.cos(a)).toFixed(1))}
+ s+='<polygon points="'+pts.join(' ')+'" fill="none" stroke="'+(i%5?'#81947d':'#526f5f')+'" stroke-width="'+(i%5?.85:1.3)+'"/>';
+ }
+ return s+label(12,22,'FIG. 01',10,'#405848',600,'monospace')+label(220,233,'1 : 25 000',10,'#405848',550,'monospace')+'</svg></g>';
+}
+function art(w){
+ const app=w.app,title=w.title;let s='',dark=false,bg='#f6f5ee';
+ if(app==='Google Chrome'){
+ s+=rect(0,40,760,37,'#f0f1e9')+label(25,64,'‹     ›     ↻',18,'#59625b')+rect(122,46,601,23,'#e1e4dd',10)+label(137,62,'⌕    prep.local / reading-room',12,'#4f5e54');
+ s+=label(29,112,'Reading room',17,'#344b3e',650)+label(267,112,'Verbal ability    /    Passage 03',10,'#667267',500)+rule(29,126,370);
+ s+=label(29,165,'LANGUAGE   /   READING PRACTICE',10,'#617864',650,'monospace')+label(27,212,'Reading a',48,'#233e30',450,'Georgia,serif')+label(27,263,'landscape',48,'#233e30',450,'Georgia,serif');
+ s+=label(30,300,'A contour joins points of equal elevation.',15,'#435348',400,'Georgia,serif')+label(30,322,'Together, the lines describe a mountain.',15,'#435348',400,'Georgia,serif')+rule(29,354,370)+label(30,376,'03   /   08',10,'#617864',600,'monospace')+contours();
+ }else if(app==='iTerm2'||app==='Cursor'||app.startsWith('T3')){
+ dark=true;bg='#1c262c';
+ const editor=app!=='iTerm2';if(editor){s+=rect(0,40,151,358,'#222e36')+label(17,70,'EXPLORER',11,'#a9bac5',650)+label(17,103,'⌄  Sources',14,'#ebedec')+label(30,129,'Overview.swift',13,'#a4b9c7')+label(30,152,'Layout.swift',13,'#a4b9c7')}
+ const x=editor?173:32,lines=title==='htop'?[
+   'htop   •   MAC','CPU 1  [|||||||||                ]   35%','CPU 2  [|||||                    ]   20%',
+   'Mem    [||||||||||||||           ]  8.6G','Tasks  86    Load average  1.27','','  PID   USER     CPU%   COMMAND',
+   '  492   staff    12.5   WindowServer',' 3721   staff     6.1   swift-frontend',' 2258   staff     3.4   iTerm2','',
+   'F1 Help    F3 Search    F6 Sort    F10 Quit'
+ ]:title==='swift build'?['~/Projects/overview  ❯  swift build','','Building for debugging…',
+   '[1/5] Write sources','[2/5] Compile GestureController.swift','[3/5] Compile FilmstripView.swift','[4/5] Link AeroOverview',
+   '[5/5] Apply AeroOverview','','Build complete! (1.48s)','','overview  ❯  ▍']:editor?['// '+title,'','import AppKit','import SwiftUI','','struct WorkspaceOverview {','    let workspaces: [Workspace]','    let focused: Workspace.ID','}']:['Last login: Sat Nov 28 on ttys001','','~  ❯  ls','Applications     Desktop      Documents','Downloads        Library      Projects','','~  ❯  cd Projects / overview','overview  ❯  git status','On branch main','Your branch is up to date.','','overview  ❯  ▍'];
+ lines.forEach((l,j)=>s+=label(x,67+j*23,l,16,j===0?'#849aa5':j%3===0?'#e0c094':j%3===1?'#96c7b6':'#c5d2e7',450,'Menlo,monospace'));
+ }else if(app==='Notion'){
+ s+=rect(0,40,175,358,'#ebeae4')+label(15,73,'N   Personal',18,'#373934',660)+label(17,112,'⌕   Search',14)+label(17,140,'◷   Updates',14)+label(17,193,'Private',12,'#777a70')+label(18,223,'▤   '+title,14);
+ s+=label(217,119,'▤',30)+label(215,168,title,38,'#2c302d',700)+label(216,203,'Monthly overview',17)+rule(215,222,481);
+ ['Category','Housing','Groceries','Transport','Subscriptions'].forEach((a,j)=>{s+=label(217,248+j*30,a,15)+label(507,248+j*30,['November','1,200','320','96','45'][j],15)+rule(215,258+j*30,481)});
+ }else if(app==='Zen'){
+ s+=rect(0,40,115,358,'#dccfc2')+label(16,73,'◉   Zen',20,'#473b32',650)+label(15,123,'Workspaces',13,'#61584f')+label(15,158,'⌕   Search',13);
+ s+=label(155,109,title.includes('settings')?'Account settings':title.split(' — ')[0],32,'#413a33',640)+label(156,149,'Profile',17,'#655e55');
+ ['Display name','Email address','Preferences'].forEach((v,j)=>{s+=label(156,193+j*74,v,14)+rect(156,205+j*74,420,27,'#e8e5dc',5)});
+ }else if(app==='Claude'){
+ bg='#f7f1e7';s+=label(45,84,'Claude',20,'#493f34',600)+label(156,191,'✳',42,'#bf785b')+label(208,188,'How can I help?',38,'#453d35',450,'Georgia,serif')+rect(134,223,492,92,'#fffdf7',18)+label(157,260,'Message Claude',18,'#867d71');
+ }else{
+ const colors={Figma:'#aa6b91',Spotify:'#38744f',Mail:'#497fbd',Messages:'#4b9873',Slack:'#775c7e'};
+ s+=rect(315,94,130,112,colors[app]||'#657d82',25)+label(355,174,app[0],65,'white',680)+label(48,268,app,24,'#303b38',650)+label(48,310,title,21);
+ }
+ const chrome=rect(0,0,760,40,dark?'#303a40':'#e5e6de')+['#e78b83','#e7c675','#91b990'].map((c,i)=>'<circle cx="'+(18+16*i)+'" cy="20" r="5.3" fill="'+c+'"/>').join('')+label(83,26,title,14,dark?'#d3dfe2':'#535b53',530);
+ return '<svg class="art" aria-hidden="true" viewBox="0 0 760 398" preserveAspectRatio="xMidYMid slice">'+rect(0,0,760,398,bg)+chrome+s+'</svg>';
+}
+const appMarks = {iTerm2:'›_',Cursor:'◩','Google Chrome':'◉',Spotify:'≋',Figma:'F',Zen:'◉',Notion:'N'};
+function icon(w) {
+ return '<span class="app-icon" data-app="'+safe(w.app)+'" aria-hidden="true">'+safe(appMarks[w.app]||w.app[0])+'</span>';
+}
+function badge(w) {
+ return w.floating ? '<span class="float-badge">Floating</span>' : '';
+}
+function enableDrag(el,w) {
+ el.draggable=true;
+ el.ondragstart=e=>{dragId=w.id;e.dataTransfer.setData('text/plain',w.id);e.dataTransfer.effectAllowed='move';if(level===2)workspacePicker.hidden=false};
+ el.ondragend=()=>{dragId=null;workspacePicker.hidden=true;stage.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'))};
+}
+function drawCard(ws,i){
+ const card=document.createElement('div');card.className='card';card.dataset.ws=ws;
+ card.tabIndex=0;card.setAttribute('role','group');card.setAttribute('aria-label','Workspace '+ws);
+ const entries=windowsIn(ws),apps=[...new Set(entries.map(w=>w.app))];
+ card.innerHTML='<div class="frame"><div class="tiles '+(entries.length>2?'multi ':'')+({3:'three',5:'five'}[entries.length]||'')+'"></div></div><div class="caption"><span class="keycap">'+ws+'</span><span class="card-name">'+safe(apps[0]||'Empty workspace')+'</span>'+(entries.length>1?'<span class="count">'+entries.length+' windows</span>':'')+'</div>';
+ const tiles=card.querySelector('.tiles');
+ const floating=entries.filter(w=>w.floating);
+ tiles.classList.toggle('with-floats',floating.length>0);
+ tiles.classList.toggle('stacked-floats',floating.length>1);
+ if(!entries.length)tiles.innerHTML='<div class="empty-tile">Workspace '+ws+'</div>';
+ for(const w of entries){
+   const tile=document.createElement('div');
+   tile.className='tile'+(w.floating?' floats':'');tile.dataset.id=w.id;
+   tile.title=w.title+' · Drag to move';tile.innerHTML=art(w)+badge(w)+'<span class="win-name">'+safe(w.title)+'</span>';
+   if(w.floating){const j=floating.indexOf(w);tile.style.setProperty('--float-i',j);tile.style.zIndex=String(2+j)}
+   enableDrag(tile,w);tiles.append(tile);
+   tile.onclick=e=>{e.stopPropagation();activate(ws,w)};
+ }
+ card.onclick=()=>activate(ws);
+ attachDrop(card,i,ws);return card;
+}
+function attachDrop(el,i,ws){
+ el.ondragover=e=>{if(!dragId)return;e.preventDefault();e.dataTransfer.dropEffect='move';el.classList.add('drop')};
+ el.ondragleave=e=>{if(!el.contains(e.relatedTarget))el.classList.remove('drop')};
+ el.ondrop=e=>{e.preventDefault();el.classList.remove('drop');moveWindow(e.dataTransfer.getData('text/plain'),i,ws)};
+}
+function strip(i){return [...names[i].filter(ws=>windowsIn(ws).length), ...names[i].filter(ws=>!windowsIn(ws).length)]}
+function render(){
+ monitors.forEach((m,i)=>{
+ const rail=m.querySelector('.rail'),cards=strip(i),sel=cards.indexOf(selected[i]);
+ const old=new Map([...rail.children].map(el=>[el.dataset.ws,el]));
+ cards.forEach((ws,j)=>{
+ const signature=windowsIn(ws).map(w=>w.id+w.floating).join('|');let card=old.get(ws);
+ if(!card||card.dataset.signature!==signature){const updated=drawCard(ws,i);updated.dataset.signature=signature;if(card)card.replaceWith(updated);else rail.append(updated);card=updated}
+ old.delete(ws);card.dataset.index=j;place(card,j-sel,false);
+ });
+ old.forEach(el=>el.remove());
+ const empty=m.querySelector('.empty-row');empty.replaceChildren();const dots=names[i].filter(ws=>!windowsIn(ws).length);
+ if(dots.length){const small=document.createElement('small');small.textContent='Empty';empty.append(small)}
+ dots.forEach(ws=>{const dot=document.createElement('button');dot.className='dot'+(ws===selected[i]?' chosen':'');dot.textContent=ws;dot.dataset.ws=ws;dot.title='Workspace '+ws+' · Empty';dot.onclick=()=>activate(ws);attachDrop(dot,i,ws);empty.append(dot)});
+ const w=windowsIn(visible[i]).find(w=>w.id===frontWindow[i])||windowsIn(visible[i])[0],desk=m.querySelector('.desktop-window');desk.hidden=!w;desk.innerHTML=w?art(w):'';m.querySelector(i===0?'.menu .display-app':'.menu strong').textContent=w?w.app:'Finder';
+ if(i===0){
+   const entries=windowsIn(focus),front=entries.find(w=>w.id===frontWindow[owner(focus)])||entries[0];
+   const focusedDesk=m.querySelector('.desktop-window.focused-desktop');
+   focusedDesk.hidden=!front;focusedDesk.innerHTML=front?art(front):'';
+   m.querySelector('.menu .focused-desktop').textContent=front?front.app:'Finder';
+   m.classList.toggle('other-focus',owner(focus)!==i);
+ }
+ });
+ const builtFocus=owner(focus)===1;document.querySelector('.focus-state').textContent=builtFocus?'Focused · '+focus:'Visible · '+visible[1];document.querySelector('.signal').classList.toggle('off',!builtFocus);
+}
+const panel=document.querySelector('#detail');
+const windowRail=panel.querySelector('.window-rail');
+const workspacePicker=panel.querySelector('.workspace-picker');
+const hint=document.querySelector('.gesture-hint');
+const actionRows=[
+ ['Focus window',[['↵','Enter']]],['Move',[['⇧H','Shift+h'],['⇧J','Shift+j'],['⇧K','Shift+k'],['⇧L','Shift+l']]],
+ ['Join',[['⌃H','Ctrl+h'],['⌃J','Ctrl+j'],['⌃K','Ctrl+k'],['⌃L','Ctrl+l']]],
+ ['Send to workspace',[['⇧4','Shift+4'],['⇧W','Shift+w'],['…','choose-workspace']]],
+ ['Other monitor',[['⇧Tab','Shift+Tab']]],['Tiles / accordion',[['/','/'],[',',',']]],
+ ['Float / tile',[['F','f']]],['Fullscreen',[['⇧F','Shift+f']]],
+ ['Resize',[['−','-'],['=','=']]],['Close window',[['⌫ ×2','Backspace']]],
+ ["Cycle app windows",[['A','a']]],['Back and forth',[['Tab','Tab']]]
+];
+function showActions(){
+ const grid=panel.querySelector('.action-grid');
+ for(const [name,buttons] of actionRows){
+   const row=document.createElement('div');row.className='action-row';
+   row.innerHTML='<span>'+name+'</span><span class="keys"></span>';
+   for(const [label,command] of buttons){
+     const b=document.createElement('button');b.textContent=label;b.title=name+' ('+label+')';b.setAttribute('aria-label',b.title);
+     b.onclick=()=>handleCommand(command);row.lastChild.append(b);
+   }
+   grid.append(row);
+ }
+ names.forEach((list,i)=>{
+   const group=document.createElement('div');group.innerHTML='<strong>'+safe(data.monitors[i].name)+'</strong>';
+   for(const ws of list){
+     const b=document.createElement('button');b.textContent=ws;b.title='Send to workspace '+ws;
+     b.onclick=()=>{if(currentWin())moveWindow(winId,i,ws);workspacePicker.hidden=true};
+     attachDrop(b,i,ws);group.append(b);
+   }
+   workspacePicker.append(group);
+ });
+}
+function place(el,d,isWindow){
+ const a=Math.abs(d),near=Math.min(a,1);
+ const spacing=isWindow?636:510;
+ el.style.setProperty('--x',Math.sign(d)*(near*spacing+Math.max(0,a-1)*spacing*.78)+'px');
+ el.style.setProperty('--s',1-near*.19-Math.min(1,Math.max(0,a-1))*.12);
+ el.style.setProperty('--angle',-clamp(d,-1,1)*9+'deg');
+ el.style.setProperty('--ring',Math.max(0,1-a));
+ el.classList.toggle('picked',a<.5);
+ el.style.zIndex=String(10-Math.min(9,Math.round(a)));el.inert=a>2.5;
+ el.style.opacity=String(clamp(3-a,0,1));
+}
+function showDetail(){
+ const wins=details();
+ if(!wins.some(w=>w.id===winId))winId=wins[0]?.id??null;
+ const w=currentWin(),groups=new Map();
+ for(const item of wins)groups.set(item.bundle,(groups.get(item.bundle)||0)+1);
+ panel.querySelector('h1').textContent=appFilter?(w?.app||'App')+' across workspaces':'Workspace '+detailWS;
+ const groupBox=panel.querySelector('.groups');groupBox.replaceChildren();
+ for(const [bundle,count] of groups){
+   const item=wins.find(v=>v.bundle===bundle),b=document.createElement('button');
+   b.className='group';b.dataset.bundle=bundle;b.setAttribute('aria-pressed',String(w?.bundle===bundle));b.title='Select '+item.app;
+   b.innerHTML=icon(item)+safe(item.app)+' <small>× '+count+'</small>';
+   b.onclick=()=>{winId=item.id;receipt='';sendTarget=null;confirmId=null;refresh()};groupBox.append(b);
+ }
+ windowRail.replaceChildren();
+ if(!wins.length)windowRail.innerHTML='<div class="empty-detail">This workspace has no windows.</div>';
+ for(const item of wins){
+   const card=document.createElement('div');card.className='window-card'+(item.floating?' floats':'');
+   card.dataset.id=item.id;card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Focus '+item.title);
+   card.innerHTML='<div class="frame">'+art(item)+badge(item)+'</div><div class="caption">'+icon(item)+'<span class="card-name">'+safe(item.title)+'</span><span class="count">Workspace '+item.ws+'</span></div>';
+   card.querySelector('.art').style.width=item.size+'%';
+   card.querySelector('.frame').style.overflow='hidden';
+   card.onclick=()=>activate(item.ws,item);enableDrag(card,item);windowRail.append(card);
+ }
+ for(const [j,el] of [...windowRail.querySelectorAll('.window-card')].entries())place(el,j-wins.indexOf(w),true);
+ describeWindow(w);
+}
+function describeWindow(w){
+ panel.querySelectorAll(".group").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.bundle===w?.bundle)));
+ const layout=w ? [w.fullscreen?'Fullscreen':'',w.floating?'Floating':'Tiled',w.layout,w.size!==100?w.size+'%':'',w.joined?'Joined '+w.joined:''].filter(Boolean).join(' · ') : '';
+ panel.querySelector('.action-head').innerHTML=w ? icon(w)+'<b>'+safe(w.app)+'</b><span class="bundle">'+safe(w.bundle)+'</span><span class="state-chip">'+safe(layout)+'</span>' : 'Workspace '+detailWS;
+ panel.querySelectorAll('.action-row button').forEach(b=>b.disabled=!w&&b.textContent!=='Tab');
+ panel.querySelector('.receipt').textContent=receipt;
+ const dest=panel.querySelector('.destination');
+ dest.hidden=!sendTarget;
+ if(sendTarget){
+   const entries=windowsIn(sendTarget);
+   dest.innerHTML='<div class="tiles">'+entries.map(v=>'<div class="tile">'+art(v)+badge(v)+'</div>').join('')+'</div><b>Workspace '+sendTarget+'</b><small>'+entries.length+' windows</small>';
+ }
+}
+function hintFor(n){
+ if(n===2)return 'L2 · ← → '+(appFilter?'app windows':'windows')+' · tap to focus · ↓ workspaces';
+ if(n===1)return 'L1 · ← → workspaces · ↑ windows · tap to go · ↓ close';
+ return 'Desktop · ↑ workspaces';
+}
+function refresh(){workspacePicker.hidden=true;cancelAnimationFrame(scrubSpring);visualScrub=null;render();showDetail();hint.textContent=hintFor(level)}
+function setDepth(value){
+ depth=value;
+ const open=clamp(depth,0,1),detail=clamp(depth-1,0,1);
+ stage.style.setProperty('--overview',open);
+ stage.style.setProperty('--detail',detail);
+ stage.classList.toggle('detail-view',detail>.5);
+ for(const m of monitors){
+   m.classList.toggle('closed',depth<=0);
+   m.style.setProperty('--rise',(1-open)*510+'px');
+   m.style.setProperty('--rail-alpha',1-detail);
+   m.querySelector('.hud').style.transform='translateY('+((1-open)*510-detail*220)+'px) scale('+(1+detail*.13)+')';
+   m.querySelector('.hud').inert=level!==1;
+   m.querySelector('.shade').style.opacity=String(open);
+   m.querySelector('.hud').style.opacity=1-detail;
+ }
+ panel.classList.toggle('visible',detail>0);
+ panel.classList.toggle('active',level===2);panel.inert=level!==2;
+ windowRail.style.transform='translateY('+((1-detail)*222)+'px) scale('+(.86+detail*.14)+')';
+ panel.querySelector('.actions').style.transform='translate(-50%,'+((1-detail)*115)+'px)';
+ panel.querySelector('.detail-title').style.transform='translateY('+((1-detail)*72)+'px)';
+ hint.textContent=hintFor(level);
+}
+function springValue(from,to,paint,isZoom){
+ if(isZoom)cancelAnimationFrame(spring);else cancelAnimationFrame(scrubSpring);
+ if(Math.abs(to-from)<.001||demo?.k.fast||matchMedia('(prefers-reduced-motion: reduce)').matches){paint(to);return}
+ const start=performance.now();
+ let previous=start,elapsed=0;
+ function tick(now){
+   if(stateEl.textContent!=='Paused')elapsed+=now-previous;
+   previous=now;const t=elapsed/1000;
+   if(t>=.52){paint(to);return}
+   paint(to+(from-to)*Math.exp(-12*t)*(Math.cos(12*t)+Math.sin(12*t)));
+   if(isZoom)spring=requestAnimationFrame(tick);else scrubSpring=requestAnimationFrame(tick);
+ }
+ if(isZoom)spring=requestAnimationFrame(tick);else scrubSpring=requestAnimationFrame(tick);
+}
+function settle(n){
+ workspacePicker.hidden=true;level=n;setDepth(depth);springValue(depth,n,setDepth,true);
+}
+function enterDetail(){
+ cancelAnimationFrame(scrubSpring);visualScrub=null;sendTarget=null;detailWS=selected[browsing];appFilter='';winId=windowsIn(detailWS)[0]?.id??null;receipt='';confirmId=null;
+ showDetail();
+}
+function startOverview(i,initial){
+ browsing=i;selected=[...visible];
+ if(initial)selected[i]=initial;
+ refresh();
+}
+function attemptZoom(direction,i){
+ if(direction>0&&level===0)startOverview(i);
+ if(direction>0&&level===1){browsing=i;enterDetail()}
+}
+function activate(ws,w){
+ cancelAnimationFrame(scrubSpring);visualScrub=null;
+ if(ws!==focus)historyWS=focus;
+ const i=owner(ws);visible[i]=ws;selected[i]=ws;focus=ws;browsing=i;
+ if(w)frontWindow[i]=w.id;
+ receipt='';confirmId=null;render();settle(0);
+}
+function go(){if(level===2){const w=currentWin();if(w)activate(w.ws,w)}else if(level===1)activate(selected[browsing])}
+function notify(msg){
+ const out=document.querySelector('output');out.textContent=msg;out.classList.add('show');
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>out.classList.remove('show'),1800);
+}
+function setMessage(msg){receipt=msg;refresh();if(level!==2)notify(msg)}
+function moveWindow(id,i,ws){
+ const w=snapshots[dataset].find(item=>item.id===id);if(!w||w.ws===ws)return;
+ const source=w.ws;w.ws=ws;workspacePicker.hidden=true;sendTarget=ws;dragId=null;confirmId=null;appFilter='';
+ if(level!==2){browsing=i;selected[i]=ws}
+ setMessage(w.title+' · '+source+' → '+ws+' · '+windowsIn(ws).length+' in workspace '+ws);
+}
+function handleCommand(cmd){
+ const w=currentWin(),key=cmd.split('+').at(-1),dir={h:'left',j:'down',k:'up',l:'right'}[key];
+ if(cmd==='Tab'){activate(historyWS);return true}
+ if(cmd==='Enter'){go();return true}
+ if(level!==2||!w)return false;
+ sendTarget=null;if(cmd!=='Backspace')confirmId=null;
+ if(cmd==='choose-workspace'){workspacePicker.hidden=!workspacePicker.hidden;return true}
+ if(cmd==='Shift+Tab'){const i=1-owner(w.ws);moveWindow(w.id,i,visible[i]);return true}
+ if(dir&&(cmd.startsWith('Shift+')||cmd.startsWith('Ctrl+'))){
+   const list=windowsIn(w.ws),i=list.indexOf(w),neighbor=list[i+(['left','up'].includes(dir)?-1:1)];
+   if(!neighbor){setMessage('No neighbour '+dir);return true}
+   if(cmd.startsWith('Ctrl+')){w.joined=dir;neighbor.joined={left:'right',right:'left',up:'down',down:'up'}[dir];setMessage('Joined with '+neighbor.title)}
+   else{const all=snapshots[dataset],a=all.indexOf(w),b=all.indexOf(neighbor);[all[a],all[b]]=[all[b],all[a]];setMessage('Moved '+dir+' in workspace '+w.ws)}
+   return true;
+ }
+ if(cmd==='Shift+f'){w.fullscreen=!w.fullscreen;setMessage(w.fullscreen?'Entered fullscreen':'Left fullscreen');return true}
+ if(cmd.startsWith('Shift+')&&owner(key.toUpperCase())>=0){moveWindow(w.id,owner(key.toUpperCase()),key.toUpperCase());return true}
+ if(cmd==='/'||cmd===','){w.layout=(cmd===','||w.layout==='tiles')?'accordion':'tiles';setMessage('Layout · '+w.layout);return true}
+ if(cmd==='f'){w.floating=!w.floating;setMessage(w.floating?'Window is floating':'Window is tiled');return true}
+ if(cmd==='-'||cmd==='='){w.size=clamp(w.size+(cmd==='-'?-10:10),50,150);setMessage('Window size · '+w.size+'%');return true}
+ if(cmd==='Backspace'){
+   if(confirmId!==w.id){confirmId=w.id;setMessage('Press ⌫ again to close '+w.title);return true}
+   snapshots[dataset]=snapshots[dataset].filter(v=>v!==w);confirmId=null;if(!details().length)appFilter='';
+   setMessage('Closed '+w.title);return true;
+ }
+ if(cmd==='a'){
+   appFilter=w.bundle;const list=details(),next=list[(list.indexOf(w)+1)%list.length];winId=next.id;
+   setMessage(next.app+' · '+list.length+' across workspaces · selected '+next.ws);return true;
+ }
+ return false;
+}
+let firstMonitor=0,activeScrub=null,demoZoom=false;
+function makeScrub(i){
+ cancelAnimationFrame(scrubSpring);
+ if(visualScrub&&visualScrub.windows===(level===2)&&(level===2||i===browsing)){
+   const g=visualScrub;return {...g,start:g.position};
+ }
+ if(level===2){
+   const items=details();return {windows:true,items,start:Math.max(0,items.findIndex(w=>w.id===winId)),position:0,last:null};
+ }
+ const items=[...strip(firstMonitor),...strip(1-firstMonitor)];
+ return {windows:false,items,start:items.indexOf(selected[i]),position:0,last:null};
+}
+function paintScrub(g,raw){
+ if(!g.items.length)return;
+ const last=g.items.length-1,bounded=clamp(raw,0,last);
+ const p=bounded+Math.tanh(raw-bounded)*.22,nearest=Math.round(bounded);
+ const item=g.items[nearest];g.position=p;visualScrub=g;
+ let center;
+ if(g.windows){
+   winId=item.id;
+   if(g.last!==nearest){receipt='';sendTarget=null;confirmId=null;describeWindow(item)}
+   [...windowRail.querySelectorAll('.window-card')].forEach((el,j)=>place(el,j-p,true));
+   center=windowRail.querySelector('[data-id="'+winId+'"]');
+ }else{
+   browsing=owner(item);selected[browsing]=item;
+   const cards=strip(browsing),local=cards.indexOf(item)+(p-nearest);
+   for(const m of monitors){
+     const i=monitors.indexOf(m);
+     const centerIndex=i===browsing?local:strip(i).indexOf(selected[i]);
+     m.querySelectorAll('.rail .card').forEach(el=>place(el,Number(el.dataset.index)-centerIndex,false));
+     if(g.last!==nearest)m.querySelectorAll('.dot').forEach(el=>el.classList.toggle('chosen',el.dataset.ws===selected[i]));
+   }
+   center=monitors[browsing].querySelector('.card[data-ws="'+item+'"]');
+ }
+ if(center&&g.last!==null&&nearest!==g.last&&!demo?.k.fast){
+   center.querySelector('.frame').animate([{scale:'.984'},{scale:'1.012'},{scale:'1'}],{duration:180});
+ }
+ g.last=nearest;
+}
+function finishScrub(g,velocity=0){
+ if(!g.items.length)return;
+ const extra=Math.abs(velocity)>.012?Math.sign(velocity):0;
+ const target=clamp(Math.round(g.position)+extra,0,g.items.length-1);
+ springValue(g.position,target,v=>paintScrub(g,v),false);
+}
+function step(delta,i=browsing){
+ const g=makeScrub(i);springValue(g.start,clamp(Math.round(g.start)+delta,0,g.items.length-1),p=>paintScrub(g,p),false);
+}
+function selectKey(ws){
+ cancelAnimationFrame(scrubSpring);browsing=owner(ws);selected[browsing]=ws;refresh();settle(1);
+}
+function monitorAt(target){return level===2?browsing:target.closest?.('#built')?1:0}
+function gestureStart(x,y,i){
+ cancelAnimationFrame(spring);cancelAnimationFrame(scrubSpring);
+ return {x,y,i,base:depth,axis:'',direction:0,scrub:null,lastX:x,time:performance.now(),velocity:0};
+}
+function gestureMove(g,x,y){
+ const dx=x-g.x,dy=y-g.y;g.lastDistance=dx;
+ if(!g.axis){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
+   g.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
+   if(g.axis==='x'&&level){g.scrub=makeScrub(g.i);g.scrub.position=g.scrub.start}
+   if(g.axis==='y'){
+     g.direction=dy<0?1:-1;
+     if(level===0)firstMonitor=g.i;
+     attemptZoom(g.direction,g.i);
+   }
+ }
+ if(g.axis==='x'&&g.scrub){
+   paintScrub(g.scrub,g.scrub.start+dx/72);
+   const now=performance.now();if(now>g.time)g.velocity=(x-g.lastX)/72/(now-g.time);
+   g.lastX=x;g.time=now;
+ }
+ if(g.axis==='y'){
+   const to=clamp(level+g.direction,0,2);
+   setDepth(clamp(g.base-dy/220,Math.min(level,to),Math.max(level,to)));
+ }
+}
+function gestureEnd(g,cancel=false){
+ if(g.axis==='x'&&!level&&closedScrubEnabled&&!cancel&&Math.abs(g.lastDistance)>35){
+   const i=owner(focus),list=names[i];
+   activate(list[(list.indexOf(focus)+Math.sign(g.lastDistance)+list.length)%list.length]);return;
+ }
+ if(g.axis==='x'&&g.scrub){
+   if(cancel)paintScrub(g.scrub,g.scrub.start);
+   else finishScrub(g.scrub,performance.now()-g.time<65?g.velocity:0);
+ }
+ if(g.axis==='y'){
+   const delta=depth-level;settle(cancel||Math.abs(delta)<.42?level:clamp(level+Math.sign(delta),0,2));
+ }
+}
+stage.addEventListener('click',e=>{if(performance.now()<ignoreClick&&!e.target.closest('.dk-bar')){e.preventDefault();e.stopPropagation()}},true);
+stage.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'||e.button!==0||e.target.closest('.dk-layer,#dataset,.actions,.groups'))return;
+ if(e.target.closest('button')&&!e.target.closest('.grip'))return;
+ if(e.target.closest('[draggable=true]'))return;
+ gesture=gestureStart(e.clientX,e.clientY,monitorAt(e.target));gesture.id=e.pointerId;
+});
+stage.addEventListener('pointermove',e=>{
+ if(!gesture||gesture.id!==e.pointerId)return;
+ gestureMove(gesture,e.clientX,e.clientY);if(gesture.axis)stage.setPointerCapture(e.pointerId);
+});
+for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e=>{
+ if(!gesture||gesture.id!==e.pointerId)return;
+ if(gesture.axis)ignoreClick=performance.now()+240;
+ gestureEnd(gesture,event==='pointercancel');gesture=null;
+});
+function centerTouches(touches){
+ const points=Array.from(touches);
+ return [points.reduce((s,t)=>s+t.clientX,0)/points.length,points.reduce((s,t)=>s+t.clientY,0)/points.length];
+}
+stage.addEventListener('touchstart',e=>{
+ if(e.touches.length!==4||e.target.closest('.dk-bar'))return;
+ e.preventDefault();takeover();gesture=gestureStart(...centerTouches(e.touches),monitorAt(e.target));gesture.touch=true;
+},{passive:false});
+stage.addEventListener('touchmove',e=>{
+ if(!gesture?.touch||e.touches.length!==4)return;
+ e.preventDefault();gestureMove(gesture,...centerTouches(e.touches));
+},{passive:false});
+for(const event of ['touchend','touchcancel'])stage.addEventListener(event,e=>{
+ if(!gesture?.touch||e.touches.length>=4)return;
+ e.preventDefault();if(!gesture.axis&&event==='touchend')go();else gestureEnd(gesture,event==='touchcancel');
+ ignoreClick=performance.now()+350;gesture=null;
+},{passive:false});
+stage.addEventListener('wheel',e=>{
+ if(e.target.closest('.dk-layer'))return;
+ e.preventDefault();if(!wheel){wheel=gestureStart(0,0,monitorAt(e.target));wheel.dx=0;wheel.dy=0}
+ const scale=e.deltaMode===1?16:e.deltaMode===2?innerHeight:1;
+ wheel.dx+=e.deltaX*scale;wheel.dy+=e.deltaY*scale;
+ gestureMove(wheel,wheel.dx,wheel.dy);
+ clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>{if(wheel)gestureEnd(wheel);wheel=null},100);
+},{passive:false});
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.altKey)return;
+ if(e.key==='Enter'&&e.target.matches('button'))return;
+ let key=e.key.length===1?e.key.toLowerCase():e.key;
+ if(e.shiftKey&&e.code.startsWith('Digit'))key=e.code.slice(5);
+ if(e.key==='Escape'){e.preventDefault();settle(0);return}
+ if(!level){
+   if(key==='ArrowUp'){e.preventDefault();firstMonitor=0;startOverview(0);settle(1)}
+   return;
+ }
+ const command=(e.ctrlKey?'Ctrl+':e.shiftKey?'Shift+':'')+key;
+ if(handleCommand(command)){e.preventDefault();return}
+ if(e.ctrlKey||e.shiftKey)return;
+ if(['ArrowLeft','ArrowDown','ArrowRight','ArrowUp','h','j','k','l'].includes(key)){
+   e.preventDefault();step(['ArrowLeft','ArrowUp','h','k'].includes(key)?-1:1);return;
+ }
+ if(key.length===1&&owner(key.toUpperCase())>=0){e.preventDefault();selectKey(key.toUpperCase())}
+});
+function resetSnapshot(next){
+ sendTarget=null;visualScrub=null;dataset=next;visible=['3','F'];selected=[...visible];focus='F';historyWS='3';
+ frontWindow=[null,null];browsing=0;firstMonitor=0;detailWS='2';winId=null;appFilter='';receipt='';confirmId=null;
+ document.querySelectorAll('[data-set]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.set===dataset)));
+ refresh();
+}
+monitors.forEach(shell);
+monitors.forEach((m,i)=>{
+ const grip=m.querySelector('.grip');grip.title='Drag up or down · click to open, inspect, or go back';
+ grip.onclick=()=>{if(level===2){settle(1);return}if(level===0)firstMonitor=i;attemptZoom(1,i);settle(level+1)};
+});
+showActions();
+document.querySelector('#dataset').onclick=e=>{
+ const next=e.target.dataset.set;if(!next||next===dataset)return;
+ cancelAnimationFrame(scrubSpring);resetSnapshot(next);settle(1);e.target.blur();
+};
+function fit(){stage.style.setProperty('--fit',Math.min(innerWidth/1920,innerHeight/1080))}
+window.addEventListener('resize',fit);fit();
+function reset(){
+ cancelAnimationFrame(spring);cancelAnimationFrame(scrubSpring);clearTimeout(wheelTimer);clearTimeout(toastTimer);
+ clearTapRipple();demoZoom=false;stage.classList.remove('swiping-down','swiping-windows');gesture=null;wheel=null;activeScrub=null;ignoreClick=0;dragId=null;level=0;depth=0;
+ stage.querySelectorAll('.drop').forEach(el=>el.classList.remove('drop'));
+ document.querySelector('output').classList.remove('show');
+ if(stage.contains(document.activeElement))document.activeElement.blur();
+ snapshots=freshSnapshots();resetSnapshot('busy');setDepth(0);
+}
+async function zoom(k,dir,amount=1){
+ const base=level,up=dir==='up';demoZoom=true;
+ if(base===0&&up){firstMonitor=0;startOverview(0,focus==='F'?'1':visible[0])}
+ if(base===1&&up)enterDetail();
+ stage.classList.toggle('swiping-down',!up);
+ await k.swipe(dir,1450,p=>setDepth(base+(up?p:-p)*.94),amount);
+ stage.classList.remove('swiping-down');settle(amount>.42?clamp(base+(up?1:-1),0,2):base);k.hud(hintFor(level));await k.wait(560);demoZoom=false;
+}
+async function scrub(k,dir){
+ const g=makeScrub(browsing);g.position=g.start;activeScrub=g;stage.classList.toggle('swiping-windows',level===2);
+ await k.swipe(dir,1050,p=>paintScrub(g,g.start+(dir==='right'?1:-1)*p*.91));
+ stage.classList.remove('swiping-windows');finishScrub(g);await k.wait(560);activeScrub=null;
+}
+const steps=[
+ {title:'Desktop',caption:'T3 Code is open on workspace F.',estimate:3500,async run(k){k.hud(hintFor(0));await k.wait(3000)}},
+ {title:'Swipe up',caption:'Swipe up with four fingers to see the workspaces.',estimate:4700,async run(k){
+   k.hud('↑ Open workspaces · release early to stay on F');await k.wait(550);await zoom(k,'up');k.hud(hintFor(1));await k.wait(1520);
+ }},
+ {title:'Scrub workspaces',caption:'Slide right twice, then left once to center workspace 2.',estimate:7440,async run(k){
+   k.hud(hintFor(1));await k.wait(400);await scrub(k,'right');await scrub(k,'right');await scrub(k,'left');await k.wait(1350);
+ }},
+ {title:'Dig in',caption:'Swipe up again to inspect workspace 2.',estimate:5480,async run(k){
+   k.hud('L1 · ↑ inspect workspace 2 · tap to go · ↓ close');await k.wait(550);await zoom(k,'up');k.hud(hintFor(2));await k.wait(2300);
+ }},
+ {title:'Scrub windows & act',caption:'Slide right to select the htop terminal.',estimate:8220,async run(k){
+   k.hud(hintFor(2));await scrub(k,'right');await k.wait(650);
+   k.caption('Press / to change the layout to accordion.');await k.key('/',{after:1900});
+   k.caption('Press A to reach the next iTerm2 window. This one is on F.');await k.key('a',{after:3430});k.hud(hintFor(2));
+ }},
+ {title:'Send a window',caption:'Press Shift and 4 to send the build terminal to workspace 4.',estimate:5090,async run(k){
+   k.hud(hintFor(2));await k.wait(980);await k.key('4',{shiftKey:true,after:650});k.hud(hintFor(2));
+   k.caption('Workspace 4 now holds Figma and the build terminal.');await k.wait(2960);
+ }},
+ {title:'Back out',caption:'Swipe down to return to the strip. Workspace 2 stays centered.',estimate:5020,async run(k){
+   k.hud(hintFor(2));await k.wait(500);await zoom(k,'down');k.hud(hintFor(1));await k.wait(1890);
+ }},
+ {title:'Go',caption:'Slide right to Chrome on workspace 3. Tap with four fingers to switch.',estimate:5970,async run(k){
+   k.hud(hintFor(1));await scrub(k,'right');k.hud('L1 · tap to open workspace 3 · ↓ close');await k.wait(980);
+   await k.tap(()=>go());k.hud(hintFor(0));await k.wait(2300);
+ }},
+ {title:'Peek & cancel',caption:'Lift the strip partway and let go. Chrome stays open.',estimate:4850,async run(k){
+   k.hud('Desktop · release early to stay on 3');await k.wait(470);await zoom(k,'up',.30);k.hud(hintFor(0));await k.wait(1750);
+ }}
+];
+demo=DemoKit.create({stage,reset,steps,autoplay:false});
+function clearTapRipple(){
+ stage.querySelectorAll('.dk-layer > div[style*="dk-ping"]').forEach(el=>el.remove());
+}
+function takeover(){
+ clearTapRipple();
+ if(demo && stateEl.textContent!=='Interactive')demo.stop();
+ stage.classList.remove('swiping-down','swiping-windows');
+ if(activeScrub){finishScrub(activeScrub);activeScrub=null}
+ if(demoZoom){demoZoom=false;settle(level)}
+}
+const stateEl=stage.querySelector('.dk-state');
+function syncMode(){stateEl.toggleAttribute('data-interactive',stateEl.textContent==='Interactive')}
+new MutationObserver(syncMode).observe(stateEl,{childList:true});syncMode();
+for(const type of ['pointerdown','keydown','wheel'])window.addEventListener(type,e=>{
+ if(!e.isTrusted)return;
+ if(e.target.closest?.('.dk-bar')){
+   if(type!=='keydown'||['Enter',' '].includes(e.key))return;
+   document.activeElement.blur();
+ }
+ takeover();
+},true);
+window.addEventListener('message',e=>{if(e.data?.aeroDemo==='stop')takeover()});
+demo.play();
+</script></body></html>

@@ -1,0 +1,7 @@
+.build/
+build/
+.swiftpm/
+designs/gallery.html
+designs/gallery-t3.html
+designs/__pycache__/
+scripts/local.env

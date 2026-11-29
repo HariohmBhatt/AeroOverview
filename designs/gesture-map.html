@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four-Finger Gesture Map</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font-sans); color: var(--foreground); font-size: 13px; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; }
+@media (max-width: 620px) { .wrap { grid-template-columns: 1fr; } }
+h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); margin: 0 0 8px; }
+.levels { display: flex; flex-direction: column; align-items: stretch; }
+.lvl { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--card); color: var(--card-foreground); }
+.lvl .t { display: flex; align-items: baseline; gap: 8px; font-weight: 600; font-size: 14px; }
+.lvl .t small { font-weight: 500; font-size: 11px; color: var(--muted-foreground); }
+.lvl .tag { font-family: var(--font-mono); font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--secondary); color: var(--secondary-foreground); }
+.lvl.on { border-color: var(--primary); box-shadow: inset 3px 0 0 var(--primary); }
+.lvl ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.lvl li { display: flex; gap: 8px; align-items: baseline; }
+.g { flex: none; min-width: 52px; font-family: var(--font-mono); font-size: 11.5px; color: var(--primary); }
+.hop { display: flex; justify-content: center; gap: 22px; padding: 5px 0; font-size: 11.5px; color: var(--muted-foreground); }
+.hop b { color: var(--foreground); font-weight: 600; font-family: var(--font-mono); }
+.keys { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--border); }
+.row:first-child { border-top: 0; }
+.row .k { display: flex; flex-wrap: wrap; gap: 3px; }
+kbd { font-family: var(--font-mono); font-size: 11px; min-width: 20px; text-align: center; padding: 1px 5px; border-radius: 5px;
+  border: 1px solid var(--border); border-bottom-width: 2px; background: var(--muted); color: var(--foreground); }
+.row .d b { font-weight: 600; }
+.row .d code { display: block; font-family: var(--font-mono); font-size: 10.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note { margin: 10px 0 0; font-size: 12px; color: var(--muted-foreground); line-height: 1.45; }
+.note b { color: var(--warning); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section>
+    <h3>Levels · four fingers</h3>
+    <div class="levels">
+      <div class="lvl">
+        <div class="t">Closed <small>normal desktop</small></div>
+        <ul>
+          <li><span class="g">← →</span><span>off by default · opt-in <span class="tag">closed_horizontal = workspace</span> → next / prev workspace</span></li>
+        </ul>
+      </div>
+      <div class="hop"><span><b>↑</b> open</span><span><b>↓</b> close &amp; cancel</span></div>
+      <div class="lvl on">
+        <div class="t">L1 Overview <small>all workspaces, both monitors</small></div>
+        <ul>
+          <li><span class="g">← →</span><span>glide the selection card to card (≈18 mm each)</span></li>
+          <li><span class="g">tap</span><span>go to the selected workspace</span></li>
+          <li><span class="g">h j k l</span><span>move spatially · any workspace key jumps · Esc cancels</span></li>
+        </ul>
+      </div>
+      <div class="hop"><span><b>↑</b> dig in</span><span><b>↓</b> back to all</span></div>
+      <div class="lvl on">
+        <div class="t">L2 Workspace detail <small>its windows, grouped by app</small></div>
+        <ul>
+          <li><span class="g">← →</span><span>glide across that workspace's windows</span></li>
+          <li><span class="g">tap</span><span>go there and focus the window</span></li>
+          <li><span class="g">keys →</span><span>act on the selected window without leaving the overview</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h3>L2 action keys · AeroSpace <span style="text-transform:none">--window-id</span></h3>
+    <div class="keys">
+      <div class="row"><div class="k"><kbd>⇧</kbd><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd></div><div class="d"><b>Move</b> within layout<code>move --window-id N left|down|up|right</code></div></div>
+      <div class="row"><div class="k"><kbd>⌃</kbd><kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd></div><div class="d"><b>Join</b> with neighbour<code>join-with --window-id N &lt;dir&gt;</code></div></div>
+      <div class="row"><div class="k"><kbd>⇧</kbd><kbd>4</kbd><kbd>W</kbd>…</div><div class="d"><b>Send</b> to that workspace<code>move-node-to-workspace --window-id N 4</code></div></div>
+      <div class="row"><div class="k"><kbd>⇧</kbd><kbd>Tab</kbd></div><div class="d"><b>Send</b> to the other monitor<code>move-node-to-monitor --window-id N next</code></div></div>
+      <div class="row"><div class="k"><kbd>/</kbd><kbd>,</kbd></div><div class="d"><b>Tiles</b> ↔ <b>accordion</b><code>layout --window-id N tiles|accordion …</code></div></div>
+      <div class="row"><div class="k"><kbd>F</kbd><kbd>⇧</kbd><kbd>F</kbd></div><div class="d"><b>Float</b> toggle · <b>fullscreen</b><code>layout floating tiling · fullscreen</code></div></div>
+      <div class="row"><div class="k"><kbd>−</kbd><kbd>=</kbd></div><div class="d"><b>Resize</b> smaller / bigger<code>resize --window-id N smart -50|+50</code></div></div>
+      <div class="row"><div class="k"><kbd>A</kbd></div><div class="d"><b>Cycle this app's windows</b> across workspaces<code>same app-bundle-id, then ← →</code></div></div>
+      <div class="row"><div class="k"><kbd>⌫</kbd><kbd>⌫</kbd></div><div class="d"><b>Close</b> (second press confirms)<code>close --window-id N</code></div></div>
+      <div class="row"><div class="k"><kbd>Tab</kbd></div><div class="d"><b>Back-and-forth</b> (goes)<code>workspace-back-and-forth</code></div></div>
+    </div>
+  </section>
+</div>
+<p class="note"><b>Before testing ← →:</b> macOS still uses four-finger left/right for "Swipe between full-screen applications". Turn it off, or move it to three fingers, in System Settings → Trackpad → More Gestures. Nothing switches workspaces until you tap, press Return or click.</p>
+</body>
+</html>

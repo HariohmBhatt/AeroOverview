@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>AeroOverview</string>
+	<key>CFBundleExecutable</key>
+	<string>AeroOverview</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.aerooverview</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>AeroOverview</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<!-- Accessory app: no Dock icon. The overlay appears on demand. -->
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<true/>
+	<!-- Screen Recording (window thumbnails via ScreenCaptureKit). macOS uses its own fixed wording for this
+	     permission prompt; the string is informational. Multiple instances are intentionally allowed so that
+	     `open -n -b local.aerooverview --args --toggle` can forward a command to the resident instance. -->
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>AeroOverview captures thumbnails of your windows to show every AeroSpace workspace in the overview.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Hariohm Bhatt. MIT License.</string>
+</dict>
+</plist>

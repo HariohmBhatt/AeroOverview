@@ -1,0 +1,2404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroOverview · Spatial Mission Control</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    background: #101721;
+    color: #f2f6fc;
+    --ink-muted: #a5b3c4;
+    --ink-dim: #8394a9;
+    --accent: #8ce5fa;
+    --wallpaper:
+      radial-gradient(ellipse at 15% -22%, #75b6bf 0%, transparent 48%),
+      radial-gradient(ellipse at 90% 105%, #31637a 0%, transparent 59%),
+      linear-gradient(156deg, #253f60 0%, #1a2846 34%, #396371 54%, #16353e 71%, #122a3a 100%);
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  [hidden] { display: none !important; }
+
+  @property --zoom-level {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+
+  #stage {
+    --stage-width: 1920px;
+    --stage-height: 1080px;
+    --open-progress: clamp(0, var(--zoom-level), 1);
+    --detail-progress: clamp(0, calc(var(--zoom-level) - 1), 1);
+    position: absolute; left: 50%; top: 50%;
+    width: var(--stage-width); height: var(--stage-height);
+    transform: translate(-50%, -50%) scale(var(--fit, 1));
+    overflow: hidden; isolation: isolate;
+    background: var(--wallpaper);
+  }
+
+  .glass {
+    border: 1px solid #c1dcf42e;
+    background: linear-gradient(155deg, #c0dbf41a, #abcaea06), #16212dbf;
+    box-shadow: 0 12px 34px #03070c4a, inset 0 1px #e7f4ff0d;
+    backdrop-filter: blur(26px) saturate(135%);
+  }
+
+  .desktop {
+    position: absolute; top: 0; left: 0; width: var(--stage-width); height: var(--stage-height);
+    transform-origin: top left; transform: scale(var(--screen-sx), var(--screen-sy));
+  }
+  .desktop-menubar {
+    height: 30px; padding: 0 23px; display: flex; align-items: center; gap: 23px;
+    position: absolute; inset: 0 0 auto; background: #0d253f54; color: #effaff;
+    font-size: 14px; font-weight: 550;
+  }
+
+  .desktop-menubar .clock { margin-left: auto; }
+  .desktop .tiles { position: absolute; inset: 7.1% 2.6% 10.5%; gap: 19px; }
+  .desktop .tiles.is-fullscreen { inset: 0; z-index: 1; }
+  .desktop .tile { border-radius: 12px; box-shadow: 0 24px 64px #0006; }
+  .dock {
+    position: absolute; bottom: 50px; right: 24px;
+    display: flex; gap: 10px; padding: 8px 12px; border-radius: 19px;
+  }
+  .dock span {
+    width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+    font-size: 18px; font-weight: 650; color: white;
+    background: linear-gradient(155deg, #fff5, transparent), var(--dock);
+    box-shadow: 0 3px 10px #0005, inset 0 1px #fff7;
+  }
+
+  #overview {
+    position: absolute; inset: 0; isolation: isolate;
+    --map-opacity: clamp(0, calc((var(--open-progress) - .12) * 1.4), 1);
+    opacity: calc(1 - var(--detail-progress) * .67);
+  }
+  #overview :is(.dim, .monitor:not(.is-focused), .monitor-info, .rail, .notch) { opacity: var(--map-opacity); }
+  #overview .topbar { opacity: clamp(0, calc((var(--open-progress) - .34) * 1.8), 1); }
+  #overview .controls { opacity: clamp(0, calc((var(--open-progress) - .7) / .3), 1); }
+  .dim {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 53% 28%, #1b37403d, #0b111b00 49%),
+      linear-gradient(118deg, #101923e6, #10212cd1 55%, #0b141fe6);
+    backdrop-filter: blur(14px) saturate(95%);
+  }
+
+  .topbar {
+    position: absolute; inset: 35px 63px auto;
+    display: flex; justify-content: space-between; align-items: center; z-index: 3;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 650; letter-spacing: -.25px; }
+  .brand-icon {
+    position: relative; width: 31px; height: 31px; border-radius: 9px;
+    background: linear-gradient(145deg, #5cd5ec3b, #7bd7fc12); border: 1px solid #b5e8ff42;
+  }
+  .brand-icon::before, .brand-icon::after {
+    content: ""; position: absolute; border-radius: 2px; border: 1px solid #bceaf4;
+  }
+  .brand-icon::before { left: 7px; top: 7px; width: 14px; height: 8px; }
+  .brand-icon::after { left: 10px; top: 18px; width: 10px; height: 5px; opacity: .7; }
+  .utilities { display: flex; align-items: center; gap: 13px; }
+  .segmented { display: flex; padding: 4px; gap: 2px; border-radius: 11px; }
+  .segmented button, .close, #open {
+    border: 0; border-radius: 7px; font-size: 14px; font-weight: 580; background: transparent;
+  }
+  .segmented button { color: var(--ink-muted); padding: 8px 18px; }
+  .segmented button[aria-pressed="true"] { background: #c3ddff28; color: #fff; box-shadow: 0 1px 4px #0006, inset 0 1px #fff1; }
+  .segmented button:hover { color: #fff; background: #c3ddff16; }
+  .close { padding: 8px 10px 8px 13px; display: flex; align-items: center; gap: 9px; }
+  .close:hover, #open:hover { background-color: #557286; }
+  .close kbd { background: #52677b63; }
+  kbd {
+    font-family: inherit; white-space: nowrap; font-size: 13px; color: #e5edf7;
+    border-radius: 5px; padding: 3px 7px; background: #b2d0f51b;
+    box-shadow: inset 0 0 0 1px #dceaff1f; font-weight: 560;
+  }
+
+  .controls {
+    position: absolute; z-index: 2; left: 111px; top: 201px; width: 338px;
+  }
+  h1 { margin: 0; font-size: 68px; line-height: .98; letter-spacing: -4.7px; font-weight: 670; }
+  .shortcut-list { margin: 47px 0 0; display: grid; gap: 12px; }
+  .shortcut-list > div { display: grid; grid-template-columns: 118px 1fr; align-items: center; }
+  dt, dd { margin: 0; }
+  dt { display: flex; gap: 3px; }
+  dd { color: #c3ced9; font-size: 16px; }
+  .tip { margin: 19px 0 22px; color: var(--ink-muted); font-size: 14px; }
+  #inspect { display: flex; align-items: center; gap: 10px; margin: 20px 0 12px; }
+  .notice { margin-top: 17px; min-height: 23px; color: #bdeaf3; font-size: 15px; line-height: 1.4; }
+  .empty-menu { position: relative; width: max-content; }
+  .empty-toggle {
+    display: flex; gap: 10px; align-items: center; border-radius: 10px;
+    padding: 10px 12px; font-size: 15px; font-weight: 560;
+  }
+  .empty-toggle:hover, .empty-menu.expanded .empty-toggle { background-color: #344d60; }
+  .empty-toggle .chevron { color: var(--ink-muted); font-size: 13px; }
+  .empty-menu.expanded .chevron { transform: rotate(180deg); }
+  .empty-popover {
+    position: absolute; top: 100%; left: -1px; width: 358px;
+    padding: 16px; border-radius: 13px; z-index: 4;
+  }
+  .empty-group + .empty-group { margin-top: 15px; padding-top: 13px; border-top: 1px solid #adc8df2b; }
+  .empty-label { display: block; margin-bottom: 9px; font-size: 12px; font-weight: 620; color: #bfd0e2; }
+  .empty-targets { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .empty-targets button {
+    height: 32px; min-width: 0; border: 1px solid #9db9d526; border-radius: 6px;
+    background: #adc6e91a; font-size: 14px; font-weight: 600;
+  }
+  .empty-targets button:hover, .empty-targets button.picked { background: #46677f; }
+
+  #world {
+    position: absolute; inset: 0; pointer-events: none; transform-origin: top left;
+    --zoom: calc(1 - var(--open-progress));
+    transform: translate(calc(var(--zoom-x, 0px) * var(--zoom)), calc(var(--zoom-y, 0px) * var(--zoom)))
+      scale(calc(1 + var(--zoom-sx, 0) * var(--zoom)), calc(1 + var(--zoom-sy, 0) * var(--zoom)));
+  }
+  #world:focus { outline: none; }
+  .monitor, .rail, .monitor-info { position: absolute; pointer-events: auto; }
+  .monitor, .rail { width: var(--display-w); left: var(--display-x); }
+  .monitor {
+    top: var(--display-y); height: var(--display-h); isolation: isolate;
+    border: 1px solid #abc1d95c; border-radius: var(--case-radius);
+    background: #151c29; padding: calc(var(--bezel) - 1px); box-shadow: 0 24px 64px #03070c9e, 0 4px 12px #060d1bcf, inset 0 1px #eaf5ff1f;
+    transition: box-shadow .18s, border-color .18s;
+  }
+  .monitor.is-focused { border-color: #9cddf279; }
+  .monitor:hover { border-color: #bfdef399; }
+  .screen {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+    border-radius: calc((var(--case-radius) - 5px) * clamp(0, var(--open-progress), 1));
+    background: var(--wallpaper); cursor: pointer;
+  }
+  .laptop .screen {
+    background:
+      radial-gradient(ellipse at 10% -30%, #7a8daf, transparent 67%),
+      radial-gradient(ellipse at 66% 96%, #2d6578, transparent 55%),
+      linear-gradient(154deg, #274158, #151c36 54%, #233e57);
+  }
+  .notch {
+    position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+    width: 57px; height: 11px; border-radius: 0 0 5px 5px; background: #111722;
+    box-shadow: 0 1px 1px #000a;
+  }
+  .notch::after {
+    content: ""; position: absolute; left: 50%; top: 3px; width: 3px; height: 3px;
+    border-radius: 100%; background: #1b2949;
+  }
+  .screen .empty-copy {
+    position: absolute; inset: 0; display: grid; place-items: center; color: #ddecf8; font-size: 38px; font-weight: 550;
+    opacity: var(--map-opacity);
+  }
+
+  .monitor-info {
+    left: 1356px; top: calc(var(--display-y) + var(--display-h) * .48);
+    pointer-events: none;
+  }
+  .monitor-info::before {
+    content: ""; position: absolute; right: calc(100% + 17px); top: 11px;
+    width: calc(1339px - var(--display-x) - var(--display-w) - 14px);
+    height: 1px; background: #c0d9ef43;
+  }
+  .monitor-info h2 { margin: 0; font-size: 19px; font-weight: 620; letter-spacing: -.33px; }
+  .display-points { margin: 6px 0 15px; color: var(--ink-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .monitor-state {
+    display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 5px;
+    background: transparent; font-size: 14px; color: #c0ccda; pointer-events: auto;
+  }
+  .monitor-state:hover { color: #fff; }
+  .monitor-state .workspace-name {
+    min-width: 23px; padding: 3px 5px; text-align: center;
+    font-size: 13px; font-weight: 620; border-radius: 5px; background: #acc8e52a; color: #f6f9fb;
+  }
+  .monitor-info.is-focused .monitor-state { color: #abeeff; }
+  .monitor-info.is-focused .workspace-name { background: #80d5e432; color: #d5f8fe; }
+  .monitor-info.is-focused::before { background: linear-gradient(90deg, #83e0f36b, #83e0f324); }
+
+  .rail {
+    top: calc(var(--display-y) - var(--rail-h) - 9px); height: var(--rail-h);
+    display: flex; align-items: center; gap: 8px;
+    overflow-x: auto; scrollbar-width: thin; scrollbar-color: #577e93 transparent;
+    padding: 5px 6px; touch-action: pan-x;
+  }
+  .rail.has-overflow { padding-bottom: 0; }
+  .mini {
+    flex: 0 0 var(--card-width); width: var(--card-width);
+    color: #dde6f0; cursor: pointer; border-radius: 7px;
+    transition: transform .16s ease, color .16s ease; user-select: none;
+  }
+  .mini:hover { color: #fff; }
+  .mini-preview {
+    position: relative; display: block; width: 100%; aspect-ratio: var(--display-ratio);
+    background: var(--wallpaper); border: 1px solid #b9cce468; border-radius: 6px; overflow: hidden;
+    box-shadow: 0 4px 11px #030912a3;
+  }
+  .mini:hover .mini-preview { border-color: #e4edff; }
+  .mini-caption {
+    display: flex; gap: 4px; align-items: center; width: 100%; min-width: 0; padding: 5px 0 0;
+    border: 0; border-radius: 4px; background: transparent; text-align: left;
+  }
+  .mini-caption strong {
+    display: inline-grid; place-items: center; height: 16px; min-width: 16px; border-radius: 4px;
+    background: #9fb9d332; font-size: 11px; font-weight: 680; color: #f3f7fb;
+  }
+  .mini-caption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ink-muted); }
+  .mini.is-visible .mini-caption strong { color: #d7f9ff; box-shadow: inset 0 0 0 1px #8ce5fa66; }
+  .mini.picked .mini-caption span { color: #d6f4fa; }
+  .mini-preview .tiles { position: absolute; inset: 3px; gap: 2px; }
+
+  .tiles {
+    display: grid; min-height: 0;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  }
+  .tiles[data-count="2"] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .tiles[data-count="3"], .tiles[data-count="4"], .tiles[data-count="5"] {
+    grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .tiles[data-count="3"] > .tile:first-child { grid-row: span 2; }
+  .tiles[data-count="4"] { grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  .tiles[data-count="4"] > .tile:first-child { grid-row: span 3; }
+  .tiles[data-count="5"] { grid-template-columns: minmax(0, 1.23fr) repeat(2, minmax(0, .75fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .tiles[data-count="5"] > .tile:first-child { grid-row: span 2; }
+  .tiles[data-crowded="true"] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+  .tiles[data-layout="accordion"] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .tiles[data-layout="accordion"] > .tile {
+    grid-area: 1 / 1; margin-left: calc(var(--tile-index) * 5%);
+  }
+  .tiles[data-layout="accordion"][data-axis="vertical"] > .tile { margin: calc(var(--tile-index) * 6%) 0 0; }
+  .tiles[data-layout="tiles"][data-axis="vertical"] {
+    grid-template: repeat(var(--tile-count), minmax(0, 1fr)) / minmax(0, 1fr);
+  }
+  .tiles[data-layout="tiles"][data-axis="vertical"] > .tile { grid-row: auto; }
+  .tiles > .tile.is-front { z-index: 1; }
+  .tile {
+    position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: 6px;
+    border: 1px solid #a8bacc60; padding: 0; text-align: left; container-type: inline-size;
+    background: #162233; color: #e7ecf6; box-shadow: 0 3px 8px #0b1119a3; cursor: grab;
+  }
+  .mini-preview .tile { border-radius: 2px; border: 0; }
+  .tile:hover { border-color: var(--accent); }
+  .tile-floats {
+    position: absolute; z-index: 1; inset: 15% 5% 11% 52%; display: flex; flex-direction: column;
+    gap: 4%; pointer-events: none;
+  }
+  .tile-floats .tile { flex: 1; pointer-events: auto; box-shadow: 0 5px 16px #03080dbf; }
+  .tile.dragging { opacity: .42; cursor: grabbing; }
+  .drop-target { outline: 2px solid #baf4ff !important; outline-offset: 3px; }
+  .empty-targets .drop-target { background: #456b84; }
+  .mini.drop-target, .empty-targets .drop-target { outline-offset: 1px; }
+  .selection-ring {
+    position: absolute; z-index: 4; top: 0; left: 0; pointer-events: none;
+    border: 2px solid var(--accent); border-radius: 9px;
+    box-shadow: 0 0 12px #66dfef66, inset 0 0 9px #66dfef26;
+  }
+  #workspace-ring { opacity: var(--map-opacity); }
+  .empty-popover { z-index: 6; }
+  .controls:has(.empty-menu.expanded) { z-index: 5; }
+
+  .app-ui {
+    position: absolute; inset: 0; overflow: hidden; text-align: left; pointer-events: none;
+    display: flex; flex-direction: column; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    font-size: clamp(2px, 1.66cqw, 14px); line-height: 1.35;
+    background: #f0f3f7; color: #26364b;
+  }
+  .app-top {
+    height: clamp(4px, 4.5cqw, 34px); flex: none; padding: 0 2.1cqw; gap: 1.6cqw;
+    display: flex; align-items: center; background: #e4e9ef; border-bottom: 1px solid #a8b6c327;
+    white-space: nowrap; overflow: hidden;
+  }
+  .traffic { display: inline-flex; align-items: center; gap: .7cqw; flex: none; }
+  .traffic i {
+    display: block; width: clamp(1px, 1.13cqw, 9px); height: clamp(1px, 1.13cqw, 9px);
+    border-radius: 100%; background: #ff625c;
+  }
+  .traffic i:nth-child(2) { background: #f6be48; }
+  .traffic i:nth-child(3) { background: #48c879; }
+  .app-title { overflow: hidden; text-overflow: ellipsis; font-size: .86em; font-weight: 600; opacity: .79; }
+  .app-body { display: flex; flex: 1; min-height: 0; }
+  .app-sidebar {
+    width: 23%; min-width: 0; flex: none; overflow: hidden;
+    padding: 2.7cqw 1.6cqw; background: #dbe4ed;
+    border-right: 1px solid #708cab2e;
+  }
+  .app-sidebar b { display: block; margin-bottom: 1.8cqw; font-size: .95em; overflow: hidden; white-space: nowrap; }
+  .app-sidebar span {
+    display: block; margin-bottom: .55cqw; padding: .65cqw .7cqw; border-radius: .4cqw;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: .74;
+  }
+  .app-sidebar .current { background: #5084af24; color: inherit; opacity: 1; }
+  .app-page { min-width: 0; flex: 1; overflow: hidden; padding: 3.2cqw; }
+  .app-page h3 { margin: 0 0 1.2cqw; font-size: 2.8cqw; line-height: 1.07; letter-spacing: -.08cqw; }
+  .app-page p { margin: 0 0 1.15cqw; }
+  .app-page .subtle { opacity: .67; }
+  .app-toolbar {
+    display: flex; justify-content: space-between; align-items: center; padding: .8cqw 2cqw;
+    gap: 2cqw; background: #e9edf4; font-size: .77em; white-space: nowrap;
+  }
+  .app-toolbar span:nth-child(2) {
+    flex: 1; padding: .35cqw 1cqw; border-radius: .8cqw; background: #f7fafd; overflow: hidden; color: #506175;
+  }
+  .browser-course { background: #eff4fb; }
+  .browser-course .app-sidebar { background: #1b3558; color: #deedff; width: 22%; }
+  .browser-course .app-sidebar .current { background: #8cbdeb33; }
+  .course-hero {
+    padding: 2.6cqw; margin: 0 0 2.35cqw; border-radius: .8cqw;
+    background: radial-gradient(ellipse at 100% 40%, #417e94, transparent 58%), linear-gradient(116deg, #2a4d7e, #345778);
+    color: #f7faff; box-shadow: inset 0 1px #fff2;
+  }
+  .course-hero .subtle { color: #e1effc; margin-bottom: .7cqw; font-weight: 600; font-size: .77em; }
+  .course-hero h3 { font-size: 3.5cqw; }
+  .course-hero p:last-child { margin-bottom: 0; }
+  .course-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.5cqw; }
+  .course-grid > div { padding: 1.5cqw; background: #fff; border: 1px solid #7894b42e; border-radius: .7cqw; min-width: 0; }
+  .chart { height: 9.5cqw; display: flex; align-items: end; margin-top: 1cqw; gap: .85cqw; border-bottom: 1px solid #a8b9cd74; }
+  .chart i { flex: 1; height: var(--bar); background: linear-gradient(#6b9fd9, #426c9a); border-radius: .2cqw .2cqw 0 0; }
+  .ui-list { display: grid; gap: .76cqw; margin-top: 1cqw; }
+  .ui-line { height: .48cqw; min-height: 1px; border-radius: 20px; background: currentColor; opacity: .19; }
+
+  .dark { background: #1c2430; color: #dce8f9; }
+  .dark .app-top { background: #202936; }
+  .dark .app-sidebar { background: #161e2a; }
+  .dark .app-page { background: #202a38; }
+  .t3 .app-sidebar { width: 28%; }
+  .t3 .app-sidebar .current { background: #7eb4dc28; }
+  .assistant-label { color: #9dc6e4; font-size: .79em; font-weight: 620; margin-bottom: 1.2cqw; }
+  .message {
+    margin: 1.6cqw 0; padding: 1.55cqw; border-radius: .8cqw;
+    background: #2c3c4e; box-shadow: inset 0 0 0 1px #a8b7d029;
+  }
+  .answer { margin-top: 1.8cqw; }
+  .composer { margin-top: 2.9cqw; padding: 1.35cqw; border: 1px solid #7c96ad64; border-radius: .75cqw; color: #aebdd0; }
+  .terminal { background: #172321; color: #b2e0c8; }
+  .terminal .app-top { background: #202d2d; color: #d0dfdf; }
+  .terminal pre, .editor pre { margin: 0; padding: 3cqw; font: 1em/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .terminal em { color: #76e6b0; font-style: normal; }
+  .editor pre { color: #a3c4ef; }
+  .notion { background: #f9f7f1; color: #3b3b36; }
+  .notion .app-top, .notion .app-sidebar { background: #efeee8; }
+  .simple-row {
+    display: grid; grid-template-columns: 1fr auto; gap: 1cqw;
+    border-bottom: 1px solid #8c9ca647; padding: 1.1cqw 0; white-space: nowrap;
+  }
+  .simple-row span { opacity: .68; }
+  .chat .app-page { display: flex; flex-direction: column; }
+  .chat .app-sidebar { background: #e0e7ec; }
+  .chat .message { width: fit-content; padding: 1cqw 1.5cqw; margin: .7cqw 0; background: #bed8f4; }
+  .chat .message:nth-of-type(2n) { align-self: flex-end; background: #dbe9f4; }
+  .claude { background: #f6eee7; color: #503e35; }
+  .claude .app-top { background: #ede2d9; }
+  .claude .app-page { text-align: center; padding-top: 9cqw; }
+  .claude .app-page .message { text-align: left; background: #fdf8f3; border: 1px solid #b192742e; }
+  .figma .app-page { display: grid; place-items: center; background: #465465; }
+  .figma-paper { width: 70%; height: 85%; background: #dae7fa; padding: 2cqw; color: #213e61; }
+  .spotify .app-page { color: #edf6f0; background: linear-gradient(#325649, #1a2527); }
+  .album { width: 12cqw; height: 12cqw; margin-bottom: 1.2cqw; background: linear-gradient(145deg, #aacbb2, #226151 53%, #244050); }
+
+  .open-panel {
+    position: absolute; z-index: 5; bottom: 80px; left: 50%; transform: translateX(-50%);
+    display: grid; justify-items: center; gap: 8px; padding: 11px 16px 13px; border-radius: 13px;
+    color: #d3e1ea; font-size: 13px; white-space: nowrap;
+  }
+  #open { background: #3e596d; border-radius: 8px; padding: 9px 12px; color: #fff; }
+  #stage.demo-mode .open-panel { visibility: hidden; }
+  #stage { touch-action: none; }
+  .gesture-hud, #stage .dk-hud {
+    position: absolute; z-index: 6; left: 62px; top: auto; bottom: 73px;
+    padding: 8px 13px; transform: none; border-radius: 999px;
+    background: #142432e8; color: #daf5ff; border: 1px solid #b4e7f73b;
+    font-size: 14px; white-space: nowrap; pointer-events: none;
+  }
+  #stage.demo-mode .gesture-hud { visibility: hidden; }
+  #stage .dk-hud { bottom: 119px; }
+  /* DemoKit centers its trail for vertical swipes and keeps that transform on horizontal swipes. */
+  #stage.horizontal-swipe .dk-trail { transform: none !important; }
+  #stage.down-swipe :is(.dk-fingers, .dk-trail) { translate: 0 -205px; }
+  #stage .dk-pad { width: 166px; }
+  #stage .dk-pad b { translate: 8px 0; }
+  #stage :is(.dk-fingers, .dk-trail)[style*="opacity: 0;"] { visibility: hidden; }
+  #stage:not(.tap-swipe) .dk-layer > div[style*="dk-ping"] { visibility: hidden; }
+
+  #detail {
+    position: absolute; z-index: 5; left: 419px; top: 105px; width: 1384px; height: 778px;
+    display: flex; flex-direction: column; gap: 15px; padding: 23px 28px;
+    border-radius: 22px; transform-origin: top left;
+    transform: translate(calc(var(--detail-x, 0px) * (1 - var(--detail-progress))), calc(var(--detail-y, 0px) * (1 - var(--detail-progress))))
+      scale(calc(1 - var(--detail-dx, 0) * (1 - var(--detail-progress))), calc(1 - var(--detail-dy, 0) * (1 - var(--detail-progress))));
+    opacity: var(--detail-progress); visibility: hidden;
+    background: linear-gradient(146deg, #233d4cfa, #14222ffb 63%);
+    box-shadow: 0 25px 90px #030912b8, inset 0 1px #d6f1ff23;
+  }
+  #stage[data-depth="detail"] #detail { visibility: visible; }
+  .detail-header, .detail-heading, .app-heading, .action-identity, .destination-group {
+    display: flex; align-items: center;
+  }
+  .detail-header { justify-content: space-between; gap: 20px; }
+  .detail-heading { gap: 15px; min-width: 0; }
+  .detail-heading h2 { margin: 0 0 3px; font-size: 31px; line-height: 1; letter-spacing: -.8px; }
+  .detail-heading p { margin: 0; font-size: 14px; color: #b4c7d9; }
+  .detail-actions { display: flex; gap: 9px; }
+  .detail-actions [aria-pressed="true"] { background: #295064; border-color: #85e1f481; }
+  .detail-actions button { white-space: nowrap; }
+  #detail-windows {
+    position: relative; flex: 1; min-height: 0; display: flex; gap: 15px;
+  }
+  .app-group {
+    flex: var(--group-width, 1) 1 0; min-width: 0; display: flex; flex-direction: column;
+    gap: 10px; padding: 12px; border: 1px solid #a0c6de2c; border-radius: 13px;
+    background: radial-gradient(ellipse at 50% -30%, #4766754d, transparent 75%), #0d1721a6;
+  }
+  .app-heading { gap: 8px; font-size: 15px; }
+  .app-icon {
+    flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px;
+    border-radius: 7px; background: var(--app-color, #426278); border: 1px solid #edfaf741;
+    color: white; font: 700 14px/1 -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  .app-count, .window-badge {
+    padding: 3px 7px; border-radius: 5px; background: #b1d3ed20;
+    color: #d6eaf8; font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .app-count { margin-left: auto; }
+  .app-windows { position: relative; display: flex; gap: 11px; flex: 1; min-height: 0; }
+  .window-stack { position: relative; display: flex; gap: 11px; min-width: 0; min-height: 0; flex: 1; }
+  .window-stack[data-axis="vertical"] { flex-direction: column; }
+  .window-stack[data-layout="accordion"] { display: grid; }
+  .window-stack[data-layout="accordion"] .detail-window {
+    grid-area: 1 / 1;
+    margin-inline: calc(26px * var(--stack-index)) calc(var(--stack-inset) - 26px * var(--stack-index));
+  }
+  .window-stack[data-layout="accordion"][data-axis="vertical"] .detail-window {
+    margin: calc(26px * var(--stack-index)) 0 calc(var(--stack-inset) - 26px * var(--stack-index));
+  }
+  .detail-window.picked { z-index: 1; }
+  .floating-stack { z-index: 2; padding: 19px 8px 6px; }
+  .floating-stack:not(:first-child) { position: absolute; inset: 20% 4% 4% 29%; }
+  .detail-window { position: relative; min-width: 0; min-height: 0; flex: var(--window-size, 1) 1 0; display: flex; flex-direction: column; }
+  .detail-window .tile {
+    flex: 1; min-height: 0; width: 100%; border-radius: 9px; border-color: #a8bacc80;
+    box-shadow: 0 7px 19px #03080e78;
+  }
+  .detail-window.is-floating .tile { box-shadow: 0 12px 22px #0009, 0 2px 6px #0008; }
+  .window-caption { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 8px 1px 1px; }
+  .window-caption strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .window-caption .window-badge:first-of-type { margin-left: auto; }
+  .window-badge.float { background: #ad7a343c; color: #ffdd9e; }
+  .window-badge.full { background: #35768677; color: #d2f7ff; }
+  .empty-detail { margin: auto; color: var(--ink-muted); }
+  #window-ring { z-index: 3; }
+  .action-bar {
+    flex: none; min-height: 178px; padding: 11px 13px; border: 1px solid #9adcee34; border-radius: 13px;
+    background: #101b28b5;
+  }
+  .action-identity { gap: 10px; min-height: 29px; padding: 0 2px; font-size: 14px; }
+  #action-app { font-size: 16px; }
+  #action-bundle, #action-status { color: #b3c5d7; }
+  #action-layout { margin-left: auto; }
+  #action-status { padding-left: 6px; color: #a7e7f7; }
+  #action-directions { display: flex; gap: 4px; }
+  #action-directions button {
+    border: 1px solid #9adcee5c; border-radius: 5px; background: #244456;
+  }
+  .action-keys { margin-top: 9px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px 8px; }
+  .action-keys button {
+    display: flex; justify-content: space-between; align-items: center; gap: 5px; min-height: 32px;
+    padding: 4px 7px; border-radius: 6px; border: 1px solid #9adcee1a; background: #5991b016;
+    font-size: 13px; text-align: left;
+  }
+  .action-keys button:is(:hover, :focus-visible) { background: #4489a63e; }
+  .action-keys button:disabled { opacity: .44; cursor: default; }
+  .action-keys button kbd { font-size: 12px; }
+  .destinations { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .destination-group { gap: 4px; }
+  .destination-group > span { margin-right: 5px; font-size: 12px; color: #aabed0; }
+  .destination-group button {
+    position: relative; width: 27px; height: 28px; padding: 0; border: 1px solid #a5d1ed2b;
+    border-radius: 5px; background: #203345; color: #cfdae5; font-size: 13px;
+  }
+  .destination-group button:hover, .destination-group .here { background: #3c657c; color: white; }
+  .destination-group .occupied::after {
+    content: ""; position: absolute; right: 3px; bottom: 3px; width: 4px; height: 4px;
+    border-radius: 50%; background: #82dbe7;
+  }
+  .destination-group .received { width: 41px; border-color: var(--accent); background: #2f7080; color: white; }
+  .destination-group .received small { color: #c9f5fc; padding-left: 4px; font-size: 10px; }
+  .destination-group .received::after { content: none; }
+  button { transition: background-color .15s ease, color .15s ease; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<main id="stage" aria-label="AeroOverview prototype">
+  <template id="desktop-template">
+    <div class="desktop">
+      <div class="desktop-menubar" aria-hidden="true"><span>&#63743;</span><b></b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span><span class="clock">◈ &nbsp;&nbsp; Sat Nov 28 &nbsp; 9:16 PM</span></div>
+      <div class="tiles"></div>
+      <div class="dock glass" aria-hidden="true"><span style="--dock:#3d83c7">◫</span><span style="--dock:#535f73">⊞</span><span style="--dock:#40987b">◉</span><span style="--dock:#4f7eb9">✦</span><span style="--dock:#303e53">›_</span><span style="--dock:#945f44">▤</span><span style="--dock:#456b67">♫</span></div>
+    </div>
+  </template>
+
+  <div id="overview" inert>
+    <div class="dim" aria-hidden="true"></div>
+    <div class="topbar">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"></span>AeroOverview</div>
+      <div class="utilities">
+        <div class="segmented glass" aria-label="Sample data" role="group">
+          <button type="button" data-snapshot="today" aria-pressed="true">Today</button>
+          <button type="button" data-snapshot="busy" aria-pressed="false">Busy</button>
+        </div>
+        <button type="button" class="close glass" id="close">Close <kbd>Esc</kbd></button>
+      </div>
+    </div>
+    <aside class="controls" aria-labelledby="overview-title">
+      <h1 id="overview-title">Mission<br>Control</h1>
+      <dl class="shortcut-list">
+        <div><dt><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></dt><dd>Browse workspaces</dd></div>
+        <div><dt><kbd>1–9</kbd><kbd>A–Z</kbd></dt><dd>Jump to a workspace</dd></div>
+        <div><dt><kbd>↵</kbd></dt><dd>Switch or focus</dd></div>
+      </dl>
+      <button type="button" id="inspect" class="close glass">Inspect workspace <span id="inspect-workspace"></span><kbd>PgUp</kbd></button>
+      <p class="tip">Drag a window to any workspace to move it.</p>
+      <div class="empty-menu" id="empty-menu">
+        <button type="button" id="empty-toggle" class="empty-toggle glass" aria-expanded="false" aria-controls="empty-popover"><span id="empty-count"></span><span class="chevron" aria-hidden="true">⌄</span></button>
+        <div class="empty-popover glass" id="empty-popover" hidden></div>
+      </div>
+      <div class="notice" id="notice" role="status" aria-live="polite"></div>
+    </aside>
+    <div id="world" aria-label="Display map"></div>
+  </div>
+
+  <section id="detail" class="glass" aria-labelledby="detail-title" inert>
+    <header class="detail-header">
+      <div class="detail-heading">
+        <div>
+          <h2 id="detail-title"></h2>
+          <p id="detail-summary"></p>
+        </div>
+      </div>
+      <div class="detail-actions">
+        <button class="close glass" type="button" id="cycle-app" aria-pressed="false">This app’s windows <kbd>A</kbd></button>
+        <button class="close glass" type="button" id="detail-back">Back to workspaces <kbd>PgDn</kbd></button>
+      </div>
+    </header>
+    <div id="detail-windows" aria-label="Window previews"></div>
+    <div class="action-bar" aria-label="AeroSpace window actions">
+      <div class="action-identity">
+        <span id="action-icon" class="app-icon" aria-hidden="true"></span><strong id="action-app"></strong>
+        <span id="action-bundle"></span><span id="action-layout" class="window-badge"></span>
+        <span id="action-directions" hidden></span>
+        <span id="action-status" role="status" aria-live="polite"></span>
+      </div>
+      <div id="action-keys" class="action-keys"></div>
+    </div>
+    <div class="destinations" id="destinations" aria-label="Workspace drop targets"></div>
+  </section>
+  <div id="gesture-hud" class="gesture-hud" hidden></div>
+
+  <div class="open-panel glass" id="open-panel" hidden>
+    <button type="button" id="open">Open Mission Control</button>
+    <span>Four-finger swipe up · Page Up</span>
+  </div>
+</main>
+<script type="application/json" id="desk-data">
+{
+  "_note": "Sanitized snapshot of the user's real AeroSpace state (titles generalized). 'today' is real; 'busy' is a plausible heavier day to stress-test the design.",
+  "monitors": [
+    {"id": 1, "name": "External Display", "kind": "external 24in 4K, main", "points": [1920, 1080]},
+    {"id": 2, "name": "Built-in Retina Display", "kind": "MacBook Pro 14in, notch", "points": [1512, 982]}
+  ],
+  "workspaces": {
+    "monitor1": ["1","2","3","4","5","A","B","E","G","I","M","N","O","P","Q","R","S","T","U","W","X","Y","Z"],
+    "monitor2": ["6","7","8","9","C","D","F","V"],
+    "focused": "F",
+    "visible": {"monitor1": "3", "monitor2": "F"}
+  },
+  "today": [
+    {"ws": "1", "app": "Zen", "bundle": "app.zen-browser.zen", "title": "Account settings — Zen"},
+    {"ws": "2", "app": "iTerm2", "bundle": "com.googlecode.iterm2", "title": "MAC · ~"},
+    {"ws": "3", "app": "Google Chrome", "bundle": "com.google.Chrome", "title": "Research notes — Google Chrome"},
+    {"ws": "D", "app": "Claude", "bundle": "com.anthropic.claudefordesktop", "title": "Claude"},
+    {"ws": "F", "app": "T3 Code (Nightly)", "bundle": "t3code", "title": "AeroSpace Workspace Overview Tool"},
+    {"ws": "W", "app": "Notion", "bundle": "notion.id", "title": "Budget"}
+  ],
+  "busy": [
+    {"ws": "1", "app": "Zen", "title": "GitHub — pull requests"},
+    {"ws": "1", "app": "Zen", "title": "Docs — SwiftUI"},
+    {"ws": "2", "app": "iTerm2", "title": "zsh — ~/code/api"},
+    {"ws": "2", "app": "iTerm2", "title": "htop"},
+    {"ws": "2", "app": "Cursor", "title": "server.ts — api"},
+    {"ws": "3", "app": "Google Chrome", "title": "Research notes"},
+    {"ws": "4", "app": "Figma", "title": "Overview — explorations"},
+    {"ws": "5", "app": "Spotify", "title": "Deep Focus"},
+    {"ws": "D", "app": "Claude", "title": "Claude"},
+    {"ws": "F", "app": "T3 Code (Nightly)", "title": "AeroSpace Workspace Overview Tool"},
+    {"ws": "F", "app": "iTerm2", "title": "swift build"},
+    {"ws": "6", "app": "Slack", "title": "#general"},
+    {"ws": "7", "app": "Mail", "title": "Inbox"},
+    {"ws": "W", "app": "Notion", "title": "Budget"},
+    {"ws": "W", "app": "Notion", "title": "Reading list"},
+    {"ws": "M", "app": "Messages", "title": "Messages"}
+  ]
+}
+</script>
+<script>
+/* AeroOverview DemoKit — shared "video-style" autoplay walkthrough for every design mockup.
+ *
+ * Inline this whole file into your design's <script> (designs must stay single-file), then:
+ *
+ *   DemoKit.create({
+ *     stage: document.querySelector('#stage'),   // the 16:9 element that is scaled to fit; overlays are placed inside it
+ *     reset: () => { ...restore the initial state: desktop on workspace F, overview closed, today data... },
+ *     steps: [                                    // the shared storyboard (see STORYBOARD below); each step is a chapter
+ *       { title: 'Working in F', caption: 'You are working in workspace F on the main display.', run: async k => { await k.wait(1800); } },
+ *       { title: 'Swipe up', caption: 'Four fingers up — the overview follows your fingers.', run: async k => {
+ *           await k.swipe('up', 900, p => myDesign.setOpenProgress(p));   // drive YOUR entry transition with progress 0→1
+ *           await myDesign.settleOpen();                                    // spring to fully open
+ *       } },
+ *       ...
+ *     ],
+ *   });
+ *
+ * Helpers on `k` (all honour pause and fast-forward; always use k.wait instead of setTimeout):
+ *   k.wait(ms)                       pause-aware sleep
+ *   k.caption(text)                  replace the caption (the step's `caption` is shown automatically)
+ *   k.moveTo(target, ms=700)         glide the fake cursor; target = Element | {x, y} in stage px (unscaled stage coords)
+ *   k.hover(target)                  moveTo + dispatch pointerover/mouseover/mouseenter/pointermove
+ *   k.click(target)                  moveTo + press animation + dispatch pointerdown/mousedown/pointerup/mouseup/click
+ *   k.key(key, opts)                 show a keycap toast and dispatch keydown/keyup on document (opts: {shiftKey, code, target})
+ *   k.type('W')                      k.key for each character
+ *   k.drag(from, to, ms=1100, hooks) cursor drag with pointer + mouse events; if your design uses its own drag logic,
+ *                                    pass hooks {start(fromEl), move(x, y, p), drop(toEl)} and they are called instead
+ *   k.swipe(dir, ms, onProgress, amount=1)  four-finger trackpad indicator moving 'up'|'down'|'left'|'right'; calls
+ *                                    onProgress(p) every frame with eased, finger-like progress 0→amount (springs are your job)
+ *   k.tap(onTap)                     four-finger tap ("go") indicator; onTap() fires at the press
+ *   k.hud(text)                      gesture hint chip ("← → workspaces · tap to go · ↓ close"); k.hud('') hides it
+ *   k.center(el)                     {x, y} centre of an element in stage coords
+ *   k.fast                           true while fast-forwarding to a chapter — skip long CSS transitions if you can
+ *
+ * Gallery control: window.postMessage({aeroDemo: 'play'|'pause'|'stop'|'restart'}) — the gallery uses this.
+ * The page autoplays and loops by default; any real user input (mouse down / key press not generated by the kit)
+ * pauses the demo and hands control to the user ("Interactive" state); the ▶ button resumes.
+ *
+ * STORYBOARD v2 + gesture model: see ../GESTURES.md (it supersedes the v1 list below).
+ * STORYBOARD v1 (same for every design so they compare 1:1; ~30 s; adapt wording to your design):
+ *   1. Desktop        — normal macOS desktop on workspace F (T3 Code window), overview closed.
+ *   2. Swipe up       — k.swipe('up') drives your entry transition 1:1, then settles open.
+ *   3. Tour           — cursor sweeps over the layout; captions explain where monitors, occupied and empty workspaces are.
+ *   4. Hover          — hover workspace 2 (iTerm2), show hover state.
+ *   5. Keyboard       — ArrowRight ×2, then type "W" to jump to the Notion workspace (selection visibly moves).
+ *   6. Move a window  — drag the iTerm2 window from workspace 2 onto empty workspace 4 (or your design's equivalent).
+ *   7. Switch         — click workspace 3 (Chrome): overview closes into the desktop of workspace 3.
+ *   8. Peek & cancel  — swipe up only ~30% then back down: the overview springs back closed (shows it is interruptible).
+ *   Use the `busy` dataset only if your design's reset() supports it; the default story uses `today`.
+ */
+(function () {
+  'use strict';
+  const css = `
+  .dk-layer{position:absolute;inset:0;pointer-events:none;z-index:2147483000;font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+  .dk-cursor{position:absolute;left:0;top:0;width:26px;height:26px;transform:translate(-3px,-2px);transition:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+  .dk-cursor svg{width:26px;height:26px;display:block}
+  .dk-cursor.press::after{content:"";position:absolute;left:-14px;top:-14px;width:30px;height:30px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.9);animation:dk-ping .45s ease-out forwards}
+  @keyframes dk-ping{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
+  .dk-fingers{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);display:flex;gap:16px;opacity:0;transition:opacity .2s}
+  .dk-fingers i{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 18px rgba(0,0,0,.35);
+    backdrop-filter:blur(4px)}
+  .dk-fingers i:nth-child(1),.dk-fingers i:nth-child(4){margin-top:14px}
+  .dk-trail{position:absolute;left:50%;width:4px;transform:translateX(-50%);border-radius:2px;background:linear-gradient(to top,rgba(255,255,255,0),rgba(255,255,255,.6));opacity:0}
+  .dk-pad{position:absolute;right:28px;bottom:86px;width:150px;height:96px;border-radius:12px;background:rgba(20,20,24,.55);
+    border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(10px);opacity:0;transition:opacity .2s}
+  .dk-pad b{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}
+  .dk-pad span{position:absolute;left:0;right:0;bottom:-22px;text-align:center;color:#fff;font-size:12px;text-shadow:0 1px 3px #000}
+  .dk-keys{position:absolute;left:50%;top:6%;transform:translateX(-50%);display:flex;gap:8px}
+  .dk-key{min-width:54px;padding:10px 14px;border-radius:12px;background:rgba(250,250,252,.95);color:#111;text-align:center;
+    font:600 22px/1 ui-monospace,SFMono-Regular,Menlo,monospace;box-shadow:0 4px 0 rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.35);
+    animation:dk-key 1.1s ease forwards}
+  @keyframes dk-key{0%{transform:translateY(-8px) scale(.9);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+  .dk-hud{position:absolute;left:50%;top:13%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);
+    border:1px solid rgba(255,255,255,.3);color:#fff;font-size:13px;letter-spacing:.02em;backdrop-filter:blur(10px);transition:opacity .2s;white-space:nowrap}
+  .dk-caption{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);max-width:70%;padding:10px 18px;border-radius:12px;
+    background:rgba(12,12,16,.78);color:#fff;text-align:center;font-size:20px;backdrop-filter:blur(12px);box-shadow:0 8px 30px rgba(0,0,0,.35);
+    transition:opacity .25s}
+  .dk-caption small{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-bottom:2px}
+  .dk-bar{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:12px;padding:0 16px;
+    background:linear-gradient(to top,rgba(0,0,0,.7),rgba(0,0,0,0));pointer-events:auto;color:#fff;opacity:.92}
+  .dk-bar button{all:unset;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;font-size:15px}
+  .dk-bar button:hover{background:rgba(255,255,255,.15)}
+  .dk-track{position:relative;flex:1;height:22px;display:flex;align-items:center;cursor:pointer}
+  .dk-rail{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
+  .dk-fill{position:absolute;left:0;height:4px;border-radius:2px;background:#fff}
+  .dk-ch{position:absolute;top:3px;width:2px;height:16px;background:rgba(255,255,255,.55)}
+  .dk-ch:hover::after{content:attr(data-t);position:absolute;bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    background:rgba(0,0,0,.8);padding:3px 7px;border-radius:6px;font-size:12px}
+  .dk-label{font-size:13px;opacity:.85;min-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dk-state{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.15)}
+  `;
+
+  const CURSOR = '<svg viewBox="0 0 26 26"><path d="M4 2 L4 21 L9 16.5 L12.5 24 L16 22.5 L12.6 15.2 L19 15.2 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function fingerEase(t) { return 1 - Math.pow(1 - t, 2.2); }
+
+  function create(opts) {
+    const stage = opts.stage;
+    if (!stage) throw new Error('DemoKit: stage element required');
+    if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
+    if (!document.getElementById('dk-style')) {
+      const s = document.createElement('style'); s.id = 'dk-style'; s.textContent = css; document.head.appendChild(s);
+    }
+    const layer = document.createElement('div'); layer.className = 'dk-layer';
+    layer.innerHTML = `
+      <div class="dk-trail"></div>
+      <div class="dk-fingers"><i></i><i></i><i></i><i></i></div>
+      <div class="dk-pad"><b></b><b></b><b></b><b></b><span>trackpad</span></div>
+      <div class="dk-keys"></div>
+      <div class="dk-hud" style="opacity:0"></div>
+      <div class="dk-caption" style="opacity:0"><small></small><span></span></div>
+      <div class="dk-cursor">${CURSOR}</div>
+      <div class="dk-bar">
+        <button class="dk-play" title="Play / pause (demo)">❚❚</button>
+        <button class="dk-restart" title="Restart">↺</button>
+        <div class="dk-track"><div class="dk-rail"></div><div class="dk-fill"></div></div>
+        <span class="dk-label"></span><span class="dk-state">Demo</span>
+      </div>`;
+    stage.appendChild(layer);
+    const $ = sel => layer.querySelector(sel);
+    const cursor = $('.dk-cursor'), fingers = $('.dk-fingers'), pad = $('.dk-pad'), trail = $('.dk-trail');
+    const keys = $('.dk-keys'), hudEl = $('.dk-hud'), caption = $('.dk-caption'), playBtn = $('.dk-play'), fill = $('.dk-fill');
+    const label = $('.dk-label'), stateEl = $('.dk-state'), track = $('.dk-track');
+    const steps = opts.steps || [];
+    const durations = steps.map(s => s.estimate || 3500);
+    const total = durations.reduce((a, b) => a + b, 0);
+    let starts = []; durations.reduce((acc, d) => { starts.push(acc); return acc + d; }, 0);
+    steps.forEach((s, i) => {
+      const m = document.createElement('div'); m.className = 'dk-ch'; m.dataset.t = `${i + 1}. ${s.title}`;
+      m.style.left = (starts[i] / total * 100) + '%';
+      m.addEventListener('click', e => { e.stopPropagation(); jump(i); });
+      track.appendChild(m);
+    });
+
+    let paused = false, stopped = false, generation = 0, fast = false, current = 0;
+    let pos = { x: 0, y: 0 }, synthetic = 0, pressed = false, lastHover = null, started = false, autoCancelled = false;
+
+    function stageScale() {
+      const r = stage.getBoundingClientRect();
+      return { sx: r.width / stage.offsetWidth || 1, sy: r.height / stage.offsetHeight || 1, r };
+    }
+    function toStage(el) {
+      const { sx, sy, r } = stageScale(); const b = el.getBoundingClientRect();
+      return { x: (b.left + b.width / 2 - r.left) / sx, y: (b.top + b.height / 2 - r.top) / sy };
+    }
+    function toClient(p) {
+      const { sx, sy, r } = stageScale(); return { x: r.left + p.x * sx, y: r.top + p.y * sy };
+    }
+    function point(t) { return t instanceof Element ? toStage(t) : t; }
+    function setCursor(p) { pos = p; cursor.style.transform = `translate(${p.x - 3}px,${p.y - 2}px)`; }
+
+    const guard = gen => { if (gen !== generation) throw { dkAbort: true }; };
+    async function wait(ms, gen = generation) {
+      if (fast) { guard(gen); return; }
+      let left = ms, last = performance.now();
+      while (left > 0) {
+        await new Promise(r => requestAnimationFrame(r));
+        guard(gen);
+        const now = performance.now();
+        if (!paused) left -= now - last;
+        last = now;
+      }
+    }
+    async function tween(ms, fn, gen = generation) {
+      if (fast) { fn(1); guard(gen); return; }
+      let t = 0, last = performance.now();
+      while (t < ms) {
+        await new Promise(r => requestAnimationFrame(r));
+        guard(gen);
+        const now = performance.now();
+        if (!paused) t += now - last;
+        last = now;
+        fn(Math.min(1, t / ms));
+      }
+    }
+    function dispatch(el, type, p, extra = {}) {
+      if (!el) return;
+      const c = toClient(p);
+      const init = Object.assign({ bubbles: true, cancelable: true, composed: true, clientX: c.x, clientY: c.y, view: window, button: 0,
+        buttons: /down/.test(type) || (/move/.test(type) && pressed) ? 1 : 0, pointerId: 1, pointerType: 'mouse', isPrimary: true }, extra);
+      synthetic++;
+      try {
+        const Ctor = type.startsWith('pointer') ? PointerEvent : MouseEvent;
+        el.dispatchEvent(new Ctor(type, init));
+      } finally { synthetic--; }
+    }
+    function elAt(p) {
+      const c = toClient(p);
+      layer.style.display = 'none';
+      const el = document.elementFromPoint(c.x, c.y);
+      layer.style.display = '';
+      return el;
+    }
+
+    const k = {
+      get fast() { return fast; },
+      wait: ms => wait(ms),
+      center: el => toStage(el),
+      caption(text, kicker) {
+        caption.style.opacity = text ? 1 : 0;
+        caption.querySelector('span').textContent = text || '';
+        caption.querySelector('small').textContent = kicker || `${current + 1} / ${steps.length} · ${steps[current]?.title || ''}`;
+      },
+      async moveTo(target, ms = 700) {
+        const from = { ...pos }, to = point(target);
+        await tween(ms, t => { const e = ease(t); setCursor({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }); });
+      },
+      async hover(target, ms) {
+        await k.moveTo(target, ms);
+        const el = target instanceof Element ? target : elAt(pos);
+        if (lastHover && lastHover !== el) ['pointerout', 'pointerleave', 'mouseout', 'mouseleave'].forEach(t => dispatch(lastHover, t, pos));
+        lastHover = el;
+        ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove'].forEach(t => dispatch(el, t, pos));
+        await wait(250);
+      },
+      async click(target, ms) {
+        await k.moveTo(target, ms);
+        const el = target instanceof Element ? target : elAt(pos);
+        cursor.classList.remove('press'); void cursor.offsetWidth; cursor.classList.add('press');
+        dispatch(el, 'pointerdown', pos); dispatch(el, 'mousedown', pos);
+        await wait(110);
+        pressed = false;
+        dispatch(el, 'pointerup', pos); dispatch(el, 'mouseup', pos); dispatch(el, 'click', pos);
+        await wait(250);
+      },
+      async key(key, o = {}) {
+        const label = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Enter: '↩', Escape: 'esc', ' ': 'space' }[key] || key;
+        if (!fast) {
+          const cap = document.createElement('div'); cap.className = 'dk-key'; cap.textContent = (o.shiftKey ? '⇧ ' : '') + label;
+          keys.appendChild(cap); setTimeout(() => cap.remove(), 1150);
+        }
+        const target = o.target || document.activeElement || document.body;
+        const init = { key, code: o.code || (key.length === 1 ? (/\d/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase()) : key),
+          shiftKey: !!o.shiftKey, bubbles: true, cancelable: true };
+        synthetic++;
+        try { target.dispatchEvent(new KeyboardEvent('keydown', init)); target.dispatchEvent(new KeyboardEvent('keyup', init)); }
+        finally { synthetic--; }
+        await wait(o.after ?? 450);
+      },
+      async type(text) { for (const ch of text) await k.key(ch); },
+      async drag(from, to, ms = 1100, hooks) {
+        await k.moveTo(from, 600);
+        const fromEl = from instanceof Element ? from : elAt(pos);
+        const start = { ...pos }, end = point(to);
+        cursor.classList.remove('press'); void cursor.offsetWidth; cursor.classList.add('press');
+        pressed = true;
+        if (hooks && hooks.start) hooks.start(fromEl); else { dispatch(fromEl, 'pointerdown', pos); dispatch(fromEl, 'mousedown', pos); }
+        await wait(160);
+        await tween(ms, t => {
+          const e = ease(t); setCursor({ x: start.x + (end.x - start.x) * e, y: start.y + (end.y - start.y) * e - Math.sin(e * Math.PI) * 30 });
+          if (hooks && hooks.move) hooks.move(pos.x, pos.y, e);
+          else { const el = elAt(pos) || fromEl; dispatch(el, 'pointermove', pos); dispatch(el, 'mousemove', pos); }
+        });
+        const toEl = to instanceof Element ? to : elAt(pos);
+        pressed = false;
+        if (hooks && hooks.drop) hooks.drop(toEl);
+        else { dispatch(toEl, 'pointerup', pos); dispatch(toEl, 'mouseup', pos); }
+        await wait(350);
+      },
+      async swipe(dir, ms = 900, onProgress = () => {}, amount = 1) {
+        // dir: 'up' | 'down' | 'left' | 'right'. onProgress(p) gets finger-like eased progress 0→amount every frame.
+        const dots = [...pad.querySelectorAll('b')];
+        const vertical = dir === 'up' || dir === 'down';
+        const sign = dir === 'up' || dir === 'left' ? -1 : 1;
+        pad.style.opacity = 1; fingers.style.opacity = 1; trail.style.opacity = .8;
+        const W = stage.offsetWidth, H = stage.offsetHeight;
+        const travel = vertical ? H * 0.22 : W * 0.16;
+        const baseY = H * 0.86, baseX = W * 0.5;
+        await tween(ms, t => {
+          const e = fingerEase(t) * amount, d = sign * e * travel;
+          fingers.style.transform = vertical ? `translateX(-50%) translateY(${d}px)` : `translateX(calc(-50% + ${d}px))`;
+          if (vertical) {
+            Object.assign(trail.style, { left: '50%', width: '4px', top: (sign < 0 ? baseY + d - 10 : baseY - 10) + 'px', height: Math.abs(d) + 'px',
+              background: `linear-gradient(to ${sign < 0 ? 'top' : 'bottom'},rgba(255,255,255,0),rgba(255,255,255,.6))` });
+          } else {
+            Object.assign(trail.style, { top: (baseY + 8) + 'px', height: '4px', left: (sign < 0 ? baseX + d : baseX) + 'px', width: Math.abs(d) + 'px',
+              background: `linear-gradient(to ${sign < 0 ? 'left' : 'right'},rgba(255,255,255,0),rgba(255,255,255,.6))` });
+          }
+          dots.forEach((dot, i) => {
+            const x0 = 30 + i * 28, y0 = 44 + (i % 3 ? -4 : 4);
+            dot.style.left = (vertical ? x0 : x0 + sign * e * 34 - 0) + 'px';
+            dot.style.top = (vertical ? y0 + sign * e * 26 : y0) + 'px';
+          });
+          onProgress(e);
+        });
+        await wait(120);
+        pad.style.opacity = 0; fingers.style.opacity = 0; trail.style.opacity = 0;
+        fingers.style.transform = 'translateX(-50%)';
+        trail.style.transform = '';
+      },
+      async tap(onTap = () => {}) {
+        // Four-finger tap ("go"): fingers press and lift in place with a ripple.
+        const dots = [...pad.querySelectorAll('b')];
+        dots.forEach((dot, i) => { dot.style.left = (30 + i * 28) + 'px'; dot.style.top = (44 + (i % 3 ? -4 : 4)) + 'px'; });
+        pad.style.opacity = 1; fingers.style.opacity = 1;
+        fingers.style.transform = 'translateX(-50%) scale(1)';
+        await tween(140, t => { fingers.style.transform = `translateX(-50%) scale(${1 - .18 * t})`; });
+        if (!fast) {
+          const ring = document.createElement('div'); ring.className = 'dk-ring';
+          Object.assign(ring.style, { position: 'absolute', left: '50%', bottom: '14%', width: '160px', height: '60px', marginLeft: '-80px',
+            borderRadius: '40px', border: '2px solid rgba(255,255,255,.85)', animation: 'dk-ping .5s ease-out forwards' });
+          layer.appendChild(ring); setTimeout(() => ring.remove(), 520);
+        }
+        onTap();
+        await tween(160, t => { fingers.style.transform = `translateX(-50%) scale(${.82 + .18 * t})`; });
+        await wait(160);
+        pad.style.opacity = 0; fingers.style.opacity = 0; fingers.style.transform = 'translateX(-50%)';
+      },
+      hud(text) {
+        // Gesture hint chip: what the next release/tap will do (e.g. "← → workspaces · tap to go · ↓ close"). '' hides.
+        hudEl.style.opacity = text ? 1 : 0; if (text) hudEl.textContent = text;
+      },
+    };
+
+    function setState(s) {
+      stateEl.textContent = s; playBtn.textContent = s === 'Demo' ? '❚❚' : '▶';
+    }
+    let stepElapsed = 0, lastTick = performance.now();
+    function progressLoop() {
+      const now = performance.now();
+      if (!stopped && !paused) stepElapsed += now - lastTick;
+      lastTick = now;
+      if (!stopped && !paused) {
+        const el = Math.min(durations[current] || 0, stepElapsed);
+        fill.style.width = (((starts[current] || 0) + el) / total * 100) + '%';
+      }
+      requestAnimationFrame(progressLoop);
+    }
+    requestAnimationFrame(progressLoop);
+
+    function clearOverlays() {
+      // An aborted swipe/keypress (pause → jump, takeover, restart) must not leave indicators on screen.
+      pad.style.opacity = 0; fingers.style.opacity = 0; trail.style.opacity = 0;
+      fingers.style.transform = 'translateX(-50%)';
+      keys.textContent = '';
+      hudEl.style.opacity = 0;
+      layer.querySelectorAll('.dk-ring').forEach(r => r.remove());
+      cursor.classList.remove('press');
+    }
+    async function runFrom(index) {
+      const gen = ++generation;
+      started = true;
+      stopped = false; paused = false; setState('Demo');
+      clearOverlays(); cursor.style.opacity = 1; lastHover = null;
+      try {
+        fast = true;
+        try { await opts.reset?.(); } catch (e) { console.error(e); }
+        setCursor({ x: stage.offsetWidth * 0.62, y: stage.offsetHeight * 0.55 });
+        for (let i = 0; i < index; i++) { current = i; await steps[i].run(k); guard(gen); }
+        fast = false;
+        for (let i = index; i < steps.length; i++) {
+          current = i; stepElapsed = 0;
+          label.textContent = `${i + 1}. ${steps[i].title}`;
+          k.caption(steps[i].caption || '');
+          await steps[i].run(k);
+          guard(gen);
+          await wait(500);
+        }
+        k.caption('');
+        await wait(1200);
+        if (opts.loop !== false) runFrom(0);
+      } catch (e) {
+        if (gen === generation) fast = false;
+        if (!(e && e.dkAbort)) { console.error('DemoKit step failed', e); setState('Error'); }
+      }
+    }
+    function jump(i) { runFrom(i); }
+    function stop() { generation++; stopped = true; fast = false; setState('Interactive'); caption.style.opacity = 0; cursor.style.opacity = 0; clearOverlays(); }
+    function play() { cursor.style.opacity = 1; if (stopped || !started) runFrom(0); else { paused = false; setState('Demo'); } }
+    function pause() {
+      // A pause that arrives before autoplay starts (e.g. gallery hides this frame) must win over the delayed start.
+      if (!started) { autoCancelled = true; paused = true; setState('Paused'); return; }
+      if (!stopped) { paused = true; setState('Paused'); }
+    }
+
+    playBtn.addEventListener('click', e => { e.stopPropagation(); if (stopped || paused) play(); else pause(); });
+    $('.dk-restart').addEventListener('click', e => { e.stopPropagation(); cursor.style.opacity = 1; runFrom(0); });
+    track.addEventListener('click', e => {
+      const r = track.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * total;
+      let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t) i++; cursor.style.opacity = 1; jump(i);
+    });
+    const userInput = e => {
+      if (synthetic || layer.contains(e.target) || e.target.closest?.('.dk-bar')) return;
+      if (!e.isTrusted) return;
+      if (!stopped) stop();
+    };
+    ['pointerdown', 'keydown', 'wheel'].forEach(t => window.addEventListener(t, userInput, true));
+    window.addEventListener('message', e => {
+      const a = e.data && e.data.aeroDemo;
+      if (a === 'play') play(); else if (a === 'pause') pause(); else if (a === 'stop') stop(); else if (a === 'restart') { cursor.style.opacity = 1; runFrom(0); }
+    });
+
+    if (opts.autoplay !== false) setTimeout(() => { if (!autoCancelled && !started) runFrom(0); }, 400); else stop();
+    return { play, pause, stop, restart: () => runFrom(0), k };
+  }
+
+  window.DemoKit = { create };
+})();
+
+  const data = JSON.parse(document.getElementById('desk-data').textContent);
+  const stage = document.getElementById('stage');
+  const stageStyle = getComputedStyle(stage);
+  const stageWidth = parseFloat(stageStyle.getPropertyValue('--stage-width'));
+  const stageHeight = parseFloat(stageStyle.getPropertyValue('--stage-height'));
+  const overview = document.getElementById('overview');
+  const world = document.getElementById('world');
+  const detail = document.getElementById('detail');
+  const detailWindows = document.getElementById('detail-windows');
+  const destinations = document.getElementById('destinations');
+  const inspect = document.getElementById('inspect');
+  const cycleApp = document.getElementById('cycle-app');
+  const actionDirections = document.getElementById('action-directions');
+  const gestureHud = document.getElementById('gesture-hud');
+  const menu = document.getElementById('empty-menu');
+  const emptyToggle = document.getElementById('empty-toggle');
+  const emptyPopover = document.getElementById('empty-popover');
+  const emptyCount = document.getElementById('empty-count');
+  const notice = document.getElementById('notice');
+  const openPanel = document.getElementById('open-panel');
+  const openButton = document.getElementById('open');
+  const desktopTemplate = document.getElementById('desktop-template');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const displayScale = .34;
+  const mapOrigin = { x: 595, y: 171 };
+  const desk = [
+    {
+      ...data.monitors[0], label: data.monitors[0].name,
+      left: mapOrigin.x, top: mapOrigin.y, bezel: 6, railHeight: 84, cardWidth: 84,
+    },
+    {
+      ...data.monitors[1], label: 'MacBook Pro',
+      left: mapOrigin.x + 176 * displayScale,
+      top: mapOrigin.y + data.monitors[0].points[1] * displayScale + 91,
+      bezel: 5, railHeight: 78, cardWidth: 80,
+    },
+  ];
+  const views = new Map();
+  const windowViews = new Map();
+  const names = Object.values(data.workspaces).filter(Array.isArray).flat();
+  const workspaceRing = makeRing(world, 'workspace-ring');
+  const windowRing = makeRing(detail, 'window-ring');
+  const rings = { 1: workspaceRing, 2: windowRing };
+  const directions = { h: 'ArrowLeft', j: 'ArrowDown', k: 'ArrowUp', l: 'ArrowRight' };
+  const apps = {
+    'iTerm2': ['com.googlecode.iterm2', '›_', '#2a554d'],
+    Cursor: ['com.todesktop.230313mzl4w4u92', '◆', '#383f50'],
+    Figma: ['com.figma.Desktop', '●', '#9c526c'],
+    Spotify: ['com.spotify.client', '♫', '#29674a'],
+    Slack: ['com.tinyspeck.slackmacgap', '✣', '#684575'],
+    Mail: ['com.apple.mail', '✉', '#336c9b'],
+    Messages: ['com.apple.MobileSMS', '●', '#307859'],
+    Zen: ['app.zen-browser.zen', '◉', '#785668'],
+    'Google Chrome': ['com.google.Chrome', '◉', '#596c49'],
+    Claude: ['com.anthropic.claudefordesktop', '✳', '#9a543b'],
+    'T3 Code (Nightly)': ['t3code', '◫', '#4b4e89'],
+    Notion: ['notion.id', 'N', '#45444d'],
+  };
+  const floatingApps = new Set(['Finder', 'iTerm2', 'Spotify', 'Postman', 'Zed', 'Microsoft Excel',
+    'Numbers', 'Microsoft Word', 'Excel', 'Word', 'Chrome DevTools']);
+  const actions = [
+    ['go', 'Focus window', '↵ · 4F tap'],
+    ['move', 'Move in layout', '⇧ H J K L'],
+    ['join', 'Join with neighbour', '⌃ H J K L'],
+    ['send', 'Send to workspace', '⇧ 1–9 / A–Z'],
+    ['monitor', 'Send to other monitor', '⇧ Tab'],
+    ['layout', 'Tiles or accordion', '/  ,'],
+    ['float', 'Float or tile', 'F'],
+    ['fullscreen', 'Fullscreen', '⇧ F'],
+    ['resize', 'Resize', '−  ='],
+    ['close', 'Close window (press twice)', '⌫'],
+    ['cycle', 'Cycle this app’s windows', 'A · ← →'],
+    ['previous', 'Back-and-forth', 'Tab'],
+  ];
+  const releaseHints = ['close', 'show workspaces', 'show windows'];
+  let windows = [];
+  let visible;
+  let focusedWorkspace;
+  let focusedWindow;
+  let previousWorkspace;
+  let selected;
+  let detailWorkspace;
+  let detailWindow;
+  let appScope;
+  let pendingClose;
+  let sentTo;
+  let dragId = null;
+  let dropTarget = null;
+  let emptyPinned = false;
+  let overviewMotion;
+  let emptyCloseTimer;
+  let level = 0;
+  let liveGesture;
+  let touchGesture;
+
+  const safe = value => String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+
+  const lines = (...sizes) => `<div class="ui-list">${sizes.map(size => `<i class="ui-line" style="width:${size}%"></i>`).join('')}</div>`;
+  const side = (name, ...items) => `<div class="app-sidebar"><b>${name}</b>${items.map((item, index) => `<span class="${index === 0 ? 'current' : ''}">${item}</span>`).join('')}</div>`;
+  const rows = items => items.map(([name, detail]) => `<div class="simple-row">${name}<span>${detail}</span></div>`).join('');
+  const toolbar = address => `<div class="app-toolbar"><span>‹ &nbsp; › &nbsp; ↻</span><span>${address}</span><span>⋯</span></div>`;
+
+  function appPreview(item) {
+    const title = safe(item.title);
+    let style = '';
+    let body = '';
+    let browserBar = '';
+    switch (item.app) {
+      case 'Google Chrome':
+        style = 'browser-course';
+        browserBar = toolbar('study › cat-2026 › dashboard');
+        body = `${side('Research', 'Overview', 'Practice', 'Mock tests', 'Saved questions')}
+          <div class="app-page"><div class="course-hero"><p class="subtle">Study dashboard</p><h3>Research notes</h3><p>Quantitative aptitude · Week 5</p></div>
+          <div class="course-grid"><div><b>Practice activity</b><div class="chart">${[34, 53, 43, 70, 58, 80, 93].map(height => `<i style="--bar:${height}%"></i>`).join('')}</div></div>
+          <div><b>Up next</b>${rows([['Number systems', '12 Q'], ['Reading practice', '8 Q'], ['Mock review', '24 Q']])}</div></div></div>`;
+        break;
+      case 'Zen':
+        if (item.title.includes('settings')) {
+          browserBar = toolbar('about:preferences#account');
+          body = `${side('Settings', 'Account', 'General', 'Privacy & security', 'Sync')}
+            <div class="app-page"><h3>Account settings</h3><p class="subtle">Manage your browser profile</p>${rows([['Profile', 'Personal'], ['Sync', 'On'], ['Devices', '2']])}</div>`;
+        } else if (item.title.includes('GitHub')) {
+          browserBar = toolbar('github.com › pull requests');
+          body = `${side('GitHub', 'Pull requests', 'Issues', 'Actions')}
+            <div class="app-page"><h3>Pull requests</h3>${rows([['Overview layouts', 'Open'], ['Update Swift tools', 'Merged'], ['Window previews', 'Draft']])}</div>`;
+        } else {
+          browserBar = toolbar('developer.apple.com › documentation › swiftui');
+          body = `${side('Documentation', 'SwiftUI', 'App structure', 'Views', 'Layout')}
+            <div class="app-page"><h3>SwiftUI</h3><p>Build apps across Apple platforms.</p>${lines(85, 67, 79, 42)}</div>`;
+        }
+        break;
+      case 'T3 Code (Nightly)':
+        style = 'dark t3';
+        body = `${side('T3 CODE', 'Workspace Overview Tool', 'Gesture recognizer', 'AppKit overlay', 'Build script')}
+          <div class="app-page"><div class="assistant-label">AeroSpace</div><h3>Workspace Overview Tool</h3>
+          <div class="message">Explore new directions for the workspace overview.</div>
+          <div class="answer"><b>AeroOverview</b><p class="subtle">Two displays, persistent workspaces and windows.</p>${lines(91, 76, 84, 53)}</div>
+          <div class="composer">Reply…</div></div>`;
+        break;
+      case 'iTerm2':
+        style = 'terminal';
+        if (item.title === 'htop') {
+          body = '<pre><em>CPU</em>  ▉▉▉▉▉░░░░  54%\n<em>Mem</em>  ▉▉▉▉░░░░░  43%\n\n  PID  USER        CPU%\n  921  aero        12.2\n 1820  aero         4.7\n 3018  aero         3.5</pre>';
+        } else if (item.title === 'swift build') {
+          body = '<pre><em>~/aerospace-overview</em> % swift build\nBuilding for debugging…\n[3/3] Linking AeroOverview\nBuild complete.</pre>';
+        } else {
+          body = `<pre><em>${item.title.startsWith('zsh') ? '~/code/api' : '~'}</em> % git status\nOn branch main\nWorking tree clean\n\n<em>❯</em> <span>▍</span></pre>`;
+        }
+        break;
+      case 'Cursor':
+        style = 'dark editor';
+        body = `${side('EXPLORER', 'server.ts', 'routes.ts', 'package.json')}
+          <pre>import { serve } from './routes';\n\nconst port = 8080;\n\nserve({ port });</pre>`;
+        break;
+      case 'Notion':
+        style = 'notion';
+        body = `${side('Personal', title, 'Quick notes', 'Archive')}<div class="app-page"><h3>${title}</h3>${
+          item.title === 'Budget'
+            ? rows([['Housing', 'Monthly'], ['Groceries', 'Weekly'], ['Subscriptions', 'Monthly']])
+            : rows([['Design', '4 titles'], ['Programming', '3 titles'], ['Fiction', '2 titles']])
+        }</div>`;
+        break;
+      case 'Claude':
+        style = 'claude';
+        body = '<div class="app-page"><h3>Claude</h3><div class="message">What can I help you with?</div></div>';
+        break;
+      case 'Figma':
+        style = 'dark figma';
+        body = `${side('LAYERS', 'Overview', 'Display map', 'Filmstrip')}<div class="app-page"><div class="figma-paper"><h3>Overview</h3>${lines(74, 56, 65)}</div></div>`;
+        break;
+      case 'Spotify':
+        style = 'dark spotify';
+        body = `${side('Your Library', 'Deep Focus', 'Liked Songs', 'Albums')}<div class="app-page"><div class="album"></div><h3>Deep Focus</h3>${rows([['First Light', '4:32'], ['Glass Harbor', '3:58']])}</div>`;
+        break;
+      case 'Mail':
+        body = `${side('Mailboxes', 'Inbox', 'Sent', 'Drafts')}<div class="app-page"><h3>Inbox</h3>${rows([['Weekly plans', 'Today'], ['Calendar update', 'Today'], ['Meeting notes', 'Yesterday']])}</div>`;
+        break;
+      case 'Slack':
+      case 'Messages':
+        style = 'chat';
+        body = `${side(item.app, item.app === 'Slack' ? '#general' : 'Team', 'Planning', 'Recent')}
+          <div class="app-page"><h3>${item.app === 'Slack' ? '#general' : 'Team'}</h3><div class="message">I posted the latest update.</div><div class="message">Thanks, I’ll take a look.</div>${lines(54, 38)}</div>`;
+        break;
+      default:
+        body = `<div class="app-page"><h3>${safe(item.app)}</h3><p>${title}</p></div>`;
+    }
+    return `<div class="app-ui ${style}" aria-hidden="true"><div class="app-top"><span class="traffic"><i></i><i></i><i></i></span><span class="app-title">${title}</span></div>${browserBar}<div class="app-body">${body}</div></div>`;
+  }
+
+  function resize() {
+    stage.style.setProperty('--fit', Math.min(innerWidth / stageWidth, innerHeight / stageHeight));
+  }
+
+  function displayFor(ws) {
+    return desk.find(display => data.workspaces[`monitor${display.id}`].includes(ws));
+  }
+
+  function forWorkspace(ws) {
+    return windows.filter(item => item.ws === ws);
+  }
+
+  function isEmpty(ws) {
+    return !forWorkspace(ws).length;
+  }
+
+  function tileFor(item) {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'tile';
+    tile.draggable = true;
+    tile.dataset.window = item.id;
+    tile.setAttribute('aria-label', `Focus ${item.app}, ${item.title}`);
+    tile.title = `${item.app} · ${item.title}`;
+    tile.innerHTML = appPreview(item);
+    return tile;
+  }
+
+  function renderTiles(target, items, focusedId) {
+    const tiled = items.filter(item => !item.floating);
+    const floating = items.filter(item => item.floating);
+    const base = tiled.length ? tiled : floating;
+    target.dataset.count = base.length;
+    target.dataset.crowded = base.length > 5;
+    if (base.length) {
+      target.dataset.layout = base[0].layout;
+      target.dataset.axis = base[0].axis;
+      target.style.setProperty('--tile-count', base.length);
+      base.forEach((item, index) => {
+        item.tile.classList.toggle('is-front', item.id === focusedId);
+        item.tile.style.setProperty('--tile-index', index);
+        target.append(item.tile);
+      });
+    }
+    if (tiled.length && floating.length) {
+      const layer = document.createElement('div');
+      layer.className = 'tile-floats';
+      layer.append(...floating.map(item => item.tile));
+      target.append(layer);
+    }
+  }
+
+  function renderDisplays() {
+    views.clear();
+    const map = document.createDocumentFragment();
+    for (const display of desk) {
+      const [width, height] = display.points;
+      const scaleX = (width * displayScale - 2 * display.bezel) / stageWidth;
+      const scaleY = (height * displayScale - 2 * display.bezel) / stageHeight;
+      const ws = visible[`monitor${display.id}`];
+      const items = forWorkspace(ws);
+      const isFocused = focusedWorkspace === ws;
+      const laptop = display.id === 2;
+      const element = document.createElement('section');
+      element.setAttribute('aria-label', display.label);
+      element.dataset.display = display.id;
+      element.style.cssText = `
+        --display-w: ${width * displayScale}px; --display-h: ${height * displayScale}px;
+        --display-x: ${display.left}px; --display-y: ${display.top}px; --display-ratio: ${width} / ${height};
+        --bezel: ${display.bezel}px; --screen-sx: ${scaleX}; --screen-sy: ${scaleY};
+        --rail-h: ${display.railHeight}px; --card-width: ${display.cardWidth}px; --case-radius: ${laptop ? 13 : 11}px;`;
+      element.innerHTML = `
+        <div class="rail" aria-label="Other workspaces on ${display.label}"></div>
+        <div class="monitor ${laptop ? 'laptop' : ''} ${isFocused ? 'is-focused' : ''}" data-drop-ws="${ws}">
+          <div class="screen">
+            ${laptop ? '<div class="notch"></div>' : ''}
+          </div>
+        </div>
+        <div class="monitor-info ${isFocused ? 'is-focused' : ''}">
+          <h2>${display.label}</h2>
+          <p class="display-points">${width} × ${height} pt${laptop ? ' · Built-in' : ' · Main display'}</p>
+          <button class="monitor-state" type="button" data-ws="${ws}" aria-label="Switch to workspace ${ws}"><span class="workspace-name">${ws}</span>${isFocused ? 'Focused workspace' : 'Visible workspace'}</button>
+        </div>`;
+
+      const rail = element.querySelector('.rail');
+      const occupied = data.workspaces[`monitor${display.id}`].filter(name => name === ws || !isEmpty(name));
+      rail.classList.toggle('has-overflow', occupied.length * (display.cardWidth + 8) + 4 > width * displayScale);
+      for (const name of occupied) {
+        const other = forWorkspace(name);
+        const card = document.createElement('div');
+        card.className = 'mini';
+        card.dataset.dropWs = name;
+        if (name === ws) card.classList.add('is-visible');
+        card.innerHTML = `
+          <div class="mini-preview"><div class="tiles"></div></div>
+          <button class="mini-caption" type="button" data-ws="${name}" aria-label="Switch to workspace ${name}">
+            <strong>${name}</strong><span>${safe(other[0]?.app ?? 'Empty')}</span>
+          </button>`;
+        renderTiles(card.querySelector('.tiles'), name === ws ? other.map(item => ({ ...item, tile: tileFor(item) })) : other);
+        rail.append(card);
+        views.set(name, card);
+      }
+
+      const frame = element.querySelector('.monitor');
+      const desktop = desktopTemplate.content.firstElementChild.cloneNode(true);
+      const front = items.find(item => item.id === focusedWindow);
+      desktop.querySelector('.desktop-menubar b').textContent = front?.app ?? items[0]?.app ?? 'Finder';
+      const tiles = desktop.querySelector('.tiles');
+      tiles.classList.toggle('is-fullscreen', Boolean(front?.fullscreen));
+      const shown = front?.fullscreen ? [front] : front ? [front, ...items.filter(item => item !== front)] : items;
+      renderTiles(tiles, shown, front?.id);
+      if (!items.length) desktop.insertAdjacentHTML('beforeend', '<div class="empty-copy">No windows</div>');
+      frame.querySelector('.screen').prepend(desktop);
+      if (isFocused) {
+        // At zero progress, the focused screen fills the stage exactly.
+        world.style.setProperty('--zoom-x', `${-(display.left + display.bezel) / scaleX}px`);
+        world.style.setProperty('--zoom-y', `${-(display.top + display.bezel) / scaleY}px`);
+        world.style.setProperty('--zoom-sx', 1 / scaleX - 1);
+        world.style.setProperty('--zoom-sy', 1 / scaleY - 1);
+      }
+      map.append(element);
+    }
+    world.replaceChildren(map, workspaceRing);
+  }
+
+  function renderEmpty() {
+    let count = 0;
+    const groups = desk.map(display => {
+      const empty = data.workspaces[`monitor${display.id}`].filter(name => isEmpty(name) && visible[`monitor${display.id}`] !== name);
+      count += empty.length;
+      return empty.length ? `<div class="empty-group"><span class="empty-label">${display.label}</span><div class="empty-targets">${empty.map(name =>
+        `<button type="button" data-ws="${name}" data-drop-ws="${name}" aria-label="Empty workspace ${name} on ${display.label}">${name}</button>`
+      ).join('')}</div></div>` : '';
+    });
+    emptyCount.textContent = `+ ${count} empty`;
+    emptyPopover.innerHTML = groups.join('');
+    for (const button of emptyPopover.querySelectorAll('[data-ws]')) views.set(button.dataset.ws, button);
+    emptyToggle.disabled = count === 0;
+    if (!count) showEmpty(false);
+  }
+
+  function makeRing(parent, id) {
+    const ring = document.createElement('div');
+    ring.className = 'selection-ring';
+    ring.id = id;
+    ring.hidden = true;
+    ring.setAttribute('aria-hidden', 'true');
+    parent.append(ring);
+    return ring;
+  }
+
+  function boxIn(node, parent) {
+    if (!node?.getClientRects().length) return null;
+    const box = node.getBoundingClientRect();
+    const origin = parent.getBoundingClientRect();
+    const sx = origin.width / parent.offsetWidth || 1;
+    const sy = origin.height / parent.offsetHeight || 1;
+    return [(box.left - origin.left) / sx, (box.top - origin.top) / sy, box.width / sx, box.height / sy];
+  }
+
+  function ringFrame([x, y, width, height], pulse = 0) {
+    return {
+      transform: `translate(${x - pulse}px, ${y - pulse}px)`,
+      width: `${width + 2 * pulse}px`,
+      height: `${height + 2 * pulse}px`,
+    };
+  }
+
+  function paintRing(ring, box, pulse = 0) {
+    ring.hidden = !box;
+    if (box) Object.assign(ring.style, ringFrame(box, 3 + pulse));
+  }
+
+  function showEmpty(open) {
+    clearTimeout(emptyCloseTimer);
+    if (open && emptyToggle.disabled) return;
+    emptyPopover.hidden = !open;
+    emptyToggle.setAttribute('aria-expanded', String(open));
+    menu.classList.toggle('expanded', open);
+    syncWorkspaceSelection();
+  }
+
+  function workspaceBox(ws, layer = world) {
+    const el = views.get(ws);
+    return boxIn(el?.querySelector('.mini-preview') ?? el, layer);
+  }
+
+  function syncWorkspaceSelection(draw = true) {
+    stage.querySelectorAll('#world .picked, #empty-popover .picked').forEach(el => el.classList.remove('picked'));
+    views.get(selected)?.classList.add('picked');
+    document.getElementById('inspect-workspace').textContent = selected ?? '';
+    if (draw) {
+      const layer = views.get(selected)?.closest('#empty-popover') ? overview : world;
+      if (workspaceRing.parentElement !== layer) layer.append(workspaceRing);
+      paintRing(workspaceRing, workspaceBox(selected, layer));
+    }
+  }
+
+  function selectWorkspace(ws, scroll = false, draw = true) {
+    selected = ws;
+    const card = views.get(ws);
+    if (scroll && card?.classList.contains('mini')) card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    syncWorkspaceSelection(draw);
+  }
+
+  function windowById(id) {
+    return windows.find(item => item.id === id);
+  }
+
+  function detailItems() {
+    return appScope ? windows.filter(item => item.bundle === appScope) : forWorkspace(detailWorkspace);
+  }
+
+  function iconMarkup(item) {
+    const [, symbol, color] = apps[item.app] ?? ['', item.app[0], '#426278'];
+    return `<span aria-hidden="true" class="app-icon" style="--app-color:${color}">${safe(symbol)}</span>`;
+  }
+
+  function renderDetail() {
+    const items = detailItems();
+    if (!items.some(item => item.id === detailWindow)) detailWindow = items[0]?.id;
+    const groups = Map.groupBy(items, item => item.bundle);
+    const selectedItem = windowById(detailWindow);
+    document.getElementById('detail-title').textContent = appScope ? `${selectedItem?.app ?? 'App'} windows` : `Workspace ${detailWorkspace}`;
+    document.getElementById('detail-summary').textContent = appScope
+      ? `${items.length} windows across ${new Set(items.map(item => item.ws)).size} workspaces · Back to workspace ${detailWorkspace} with A`
+      : `${displayFor(detailWorkspace).label} · ${items.length} ${items.length === 1 ? 'window' : 'windows'}`;
+    cycleApp.setAttribute('aria-pressed', String(Boolean(appScope)));
+    cycleApp.disabled = !items.length;
+
+    windowViews.clear();
+    const panes = document.createDocumentFragment();
+    for (const group of groups.values()) {
+      const first = group[0];
+      const pane = document.createElement('section');
+      const isExpanded = !appScope && group.some(item => item.id === detailWindow && item.fullscreen);
+      const size = group.reduce((sum, item) => sum + item.size, 0);
+      pane.className = 'app-group';
+      pane.style.setProperty('--group-width', isExpanded ? size + 2.2 : size);
+      pane.innerHTML = `<header class="app-heading">${iconMarkup(first)}<strong>${safe(first.app)}</strong><span class="app-count">${group.length}</span></header>
+        <div class="app-windows"></div>`;
+      for (const floated of [false, true]) {
+        const items = group.filter(item => item.floating === floated);
+        if (!items.length) continue;
+        const layout = (items.find(item => item.id === detailWindow) ?? items[0]);
+        const stack = document.createElement('div');
+        stack.className = floated ? 'window-stack floating-stack' : 'window-stack';
+        stack.dataset.layout = layout.layout;
+        stack.dataset.axis = layout.axis;
+        stack.style.setProperty('--stack-inset', `${(items.length - 1) * 26}px`);
+        items.forEach((item, index) => {
+          const preview = document.createElement('div');
+          preview.className = `detail-window${floated ? ' is-floating' : ''}`;
+          preview.dataset.preview = item.id;
+          preview.style.setProperty('--window-size', isExpanded && item.fullscreen ? item.size + 3 : item.size);
+          preview.style.setProperty('--stack-index', index);
+          const tile = tileFor(item);
+          windowViews.set(item.id, tile);
+          preview.append(tile);
+          preview.insertAdjacentHTML('beforeend', `<div class="window-caption">
+            <strong>${safe(item.title)}</strong>
+            ${appScope ? `<span class="window-badge">Workspace ${item.ws}</span>` : ''}
+            ${item.floating ? '<span class="window-badge float">Floating</span>' : ''}
+            ${item.fullscreen ? '<span class="window-badge full">Fullscreen</span>' : ''}
+            ${item.joined ? '<span class="window-badge">Joined</span>' : ''}
+          </div>`);
+          stack.append(preview);
+        });
+        pane.querySelector('.app-windows').append(stack);
+      }
+      panes.append(pane);
+    }
+    detailWindows.replaceChildren(panes);
+    if (!items.length) detailWindows.innerHTML = '<p class="empty-detail">No windows on this workspace</p>';
+    renderDestinations();
+    syncWindowSelection();
+  }
+
+  function renderDestinations() {
+    destinations.innerHTML = desk.map(display => `<div class="destination-group">
+      <span>${display.id === 1 ? 'Send to · External' : 'MacBook'}</span>${data.workspaces[`monitor${display.id}`].map(ws => {
+        const items = forWorkspace(ws);
+        const styles = [!isEmpty(ws) && 'occupied', ws === detailWorkspace && 'here', ws === sentTo && 'received'].filter(Boolean);
+        const count = `${items.length} ${items.length === 1 ? 'window' : 'windows'}`;
+        return `<button type="button" class="${styles.join(' ')}" data-drop-ws="${ws}" title="${ws} · ${count}" aria-label="Send to workspace ${ws}, ${count}">${ws}${ws === sentTo ? `<small>${items.length}</small>` : ''}</button>`;
+      }).join('')}</div>`).join('');
+  }
+
+  function setActionStatus(text = '') {
+    actionDirections.hidden = true;
+    document.getElementById('action-status').textContent = text;
+  }
+
+  function syncWindowSelection(draw = true) {
+    detailWindows.querySelector('.picked')?.classList.remove('picked');
+    const tile = windowViews.get(detailWindow);
+    tile?.parentElement.classList.add('picked');
+    const item = windowById(detailWindow);
+    const icon = document.getElementById('action-icon');
+    const [, symbol, color] = apps[item?.app] ?? ['', '', '#426278'];
+    icon.style.setProperty('--app-color', color);
+    icon.textContent = symbol;
+    icon.hidden = !item;
+    document.getElementById('action-app').textContent = item?.app ?? 'No window selected';
+    document.getElementById('action-bundle').textContent = item?.bundle ?? '';
+    const state = document.getElementById('action-layout');
+    state.textContent = item ? [item.fullscreen && 'Fullscreen', item.floating ? 'Floating' : 'Tiled',
+      `${item.layout === 'tiles' ? 'Tiles' : 'Accordion'} ${item.axis}`].filter(Boolean).join(' · ') : '';
+    state.hidden = !item;
+    for (const button of detail.querySelectorAll('[data-action], .destination-group button')) {
+      button.disabled = !item && button.dataset.action !== 'previous';
+    }
+    if (draw) paintRing(windowRing, boxIn(tile, detail));
+  }
+
+  function render() {
+    renderDisplays();
+    renderEmpty();
+    syncWorkspaceSelection();
+    if (detailWorkspace) renderDetail();
+  }
+
+  function load(snapshot) {
+    visible = { ...data.workspaces.visible };
+    focusedWorkspace = data.workspaces.focused;
+    focusedWindow = undefined;
+    previousWorkspace = visible.monitor1;
+    windows = data[snapshot].map((item, index) => {
+      const model = {
+        ...item, id: `w${index}`, bundle: item.bundle ?? apps[item.app]?.[0] ?? item.app,
+        floating: floatingApps.has(item.app), layout: 'tiles', axis: 'horizontal', size: 1,
+      };
+      return { ...model, tile: tileFor(model) };
+    });
+    dragId = null;
+    clearDrop();
+    emptyPinned = false;
+    showEmpty(false);
+    selected = focusedWorkspace;
+    detailWorkspace = detailWindow = appScope = pendingClose = sentTo = undefined;
+    notice.textContent = '';
+    setActionStatus();
+    render();
+    for (const button of document.querySelectorAll('[data-snapshot]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.snapshot === snapshot));
+    }
+  }
+
+  function clearDrop() {
+    dropTarget?.classList.remove('drop-target');
+    dropTarget = null;
+  }
+
+  function moveWindow(id, ws) {
+    const item = windowById(id);
+    if (!item || !displayFor(ws)) return;
+    const from = item.ws;
+    if (from === ws) {
+      setActionStatus(`Already on workspace ${ws}`);
+      return;
+    }
+    const neighbour = forWorkspace(ws).find(other => other.floating === item.floating);
+    if (neighbour) ({ layout: item.layout, axis: item.axis } = neighbour);
+    clearJoin(item);
+    item.ws = ws;
+    item.tile.classList.remove('dragging');
+    if (focusedWindow === id) focusedWindow = undefined;
+    sentTo = ws;
+    pendingClose = undefined;
+    if (level === 2) {
+      appScope = undefined;
+      detailWindow = undefined;
+    } else {
+      selected = ws;
+    }
+    emptyPinned = false;
+    showEmpty(false);
+    render();
+    const message = `Moved ${item.app} from ${from} to workspace ${ws}.`;
+    notice.textContent = message;
+    setActionStatus(message);
+  }
+
+  function clearJoin(item) {
+    const other = windowById(item.joined);
+    if (other) other.joined = undefined;
+    item.joined = undefined;
+  }
+
+  async function go(ws, id, k) {
+    const display = displayFor(ws);
+    if (!display) return;
+    if (ws !== focusedWorkspace) previousWorkspace = focusedWorkspace;
+    focusedWorkspace = ws;
+    focusedWindow = id;
+    visible[`monitor${display.id}`] = ws;
+    emptyPinned = false;
+    showEmpty(false);
+    renderDisplays();
+    renderEmpty();
+    syncWorkspaceSelection();
+    await settleZoom(0, k);
+  }
+
+  function nearest(current, options, direction) {
+    if (!current?.getClientRects().length) return undefined;
+    const from = current.getBoundingClientRect();
+    const horizontal = direction === 'ArrowLeft' || direction === 'ArrowRight';
+    const sign = direction === 'ArrowLeft' || direction === 'ArrowUp' ? -1 : 1;
+    let best;
+    let shortest = Infinity;
+    for (const [id, node] of options) {
+      if (node === current || !node.getClientRects().length) continue;
+      const to = node.getBoundingClientRect();
+      const dx = to.left + to.width / 2 - from.left - from.width / 2;
+      const dy = to.top + to.height / 2 - from.top - from.height / 2;
+      const advance = sign * (horizontal ? dx : dy);
+      if (advance < 2) continue;
+      const score = Math.hypot(advance, (horizontal ? dy : dx) * 2.1);
+      if (score < shortest) {
+        shortest = score;
+        best = id;
+      }
+    }
+    return best;
+  }
+
+  function openDetail() {
+    detailWorkspace = selected;
+    detailWindow = undefined;
+    appScope = undefined;
+    pendingClose = sentTo = undefined;
+    setActionStatus();
+    const anchor = workspaceBox(selected, stage) ?? [900, 240, 100, 70];
+    detail.style.setProperty('--detail-x', `${anchor[0] - detail.offsetLeft}px`);
+    detail.style.setProperty('--detail-y', `${anchor[1] - detail.offsetTop}px`);
+    detail.style.setProperty('--detail-dx', 1 - anchor[2] / detail.offsetWidth);
+    detail.style.setProperty('--detail-dy', 1 - anchor[3] / detail.offsetHeight);
+    renderDetail();
+  }
+
+  function hudText(at = level) {
+    return [
+      'Closed · ↑ Overview',
+      'L1 Overview · ← → Workspaces · Tap to go · ↓ Close',
+      `L2 ${appScope ? 'App windows' : 'Workspace detail'} · ← → Windows · Tap to focus · ↓ Back`,
+    ][at];
+  }
+
+  function updateHud(k) {
+    gestureHud.hidden = false;
+    gestureHud.textContent = hudText();
+    k?.hud(hudText());
+  }
+
+  function zoomProgress() {
+    return Number(getComputedStyle(stage).getPropertyValue('--zoom-level'));
+  }
+
+  function setZoom(progress) {
+    stage.style.setProperty('--zoom-level', progress);
+  }
+
+  function showZoom(from, to) {
+    stage.dataset.depth = Math.max(from, to) > 1 ? 'detail' : 'map';
+    overview.inert = true;
+    detail.inert = true;
+    openPanel.hidden = true;
+  }
+
+  function finishLevel(next) {
+    setZoom(next);
+    overviewMotion?.cancel();
+    overviewMotion = undefined;
+    liveGesture = undefined;
+    level = next;
+    stage.dataset.depth = next === 2 ? 'detail' : 'map';
+    overview.inert = next !== 1;
+    detail.inert = next !== 2;
+    if (next < 2) detailWorkspace = detailWindow = appScope = undefined;
+    if (next === 0) selected = focusedWorkspace;
+    openPanel.hidden = next !== 0;
+    if (next === 1) syncWorkspaceSelection();
+    if (next === 2) syncWindowSelection();
+    updateHud();
+  }
+
+  function freezeZoom() {
+    const progress = zoomProgress();
+    setZoom(progress);
+    overviewMotion?.cancel();
+    overviewMotion = undefined;
+    return progress;
+  }
+
+  async function settleZoom(next, k, releaseDirection) {
+    const from = freezeZoom();
+    if (!k?.fast && !reducedMotion.matches && (from !== next || releaseDirection)) {
+      showZoom(from, next);
+      const bump = from === next
+        ? (releaseDirection === 'up' ? .025 : -.025)
+        : Math.sign(next - from) * Math.min(.035, Math.abs(next - from) / 7);
+      const animation = stage.animate([
+        { '--zoom-level': from, easing: 'cubic-bezier(.12,.77,.32,1)' },
+        { '--zoom-level': next + bump, offset: .73, easing: 'ease-out' },
+        { '--zoom-level': next - bump * .3, offset: .88, easing: 'ease-out' },
+        { '--zoom-level': next },
+      ], { duration: 400, fill: 'forwards' });
+      overviewMotion = animation;
+      try {
+        await animation.finished;
+      } catch (error) {
+        if (error.name !== 'AbortError') throw error;
+        if (k) throw { dkAbort: true };
+        return;
+      }
+      if (overviewMotion !== animation) return;
+    }
+    finishLevel(next);
+    updateHud(k);
+  }
+
+  function startVertical(dir) {
+    const from = Math.max(0, Math.min(2, zoomProgress()));
+    const step = dir === 'up' ? 1 : -1;
+    const origin = step > 0 ? Math.floor(from) : Math.ceil(from);
+    const target = Math.max(0, Math.min(2, origin + step));
+    if (origin === target) return null;
+    freezeZoom();
+    if (origin === 1 && target === 2 && !detailWorkspace) openDetail();
+    showZoom(origin, target);
+    return { dir, from, origin, target, progress: 0 };
+  }
+
+  function followVertical(gesture, p) {
+    const { from, target } = gesture;
+    gesture.progress = p;
+    const position = from + (target - from) * p;
+    if (!reducedMotion.matches) setZoom(position);
+    gestureHud.textContent = `${hudText()} · Release to ${releaseHints[Math.round(position)]}`;
+  }
+
+  function releaseVertical(gesture, k) {
+    const { from, target, progress } = gesture;
+    const next = Math.round(from + (target - from) * progress);
+    if (next < 2 && gesture.dir === 'down') {
+      emptyPinned = false;
+      showEmpty(false);
+    }
+    return settleZoom(next, k, gesture.dir);
+  }
+
+  function keyboardZoom(next) {
+    if (liveGesture) cancelGesture();
+    if (next === 2 && level === 1 && !overviewMotion) {
+      openDetail();
+    }
+    settleZoom(next);
+  }
+
+  function browseOrder(display) {
+    const first = display?.id === 2 ? [desk[1], desk[0]] : desk;
+    return first.flatMap(monitor => data.workspaces[`monitor${monitor.id}`]
+      .filter(name => views.get(name)?.classList.contains('mini')));
+  }
+
+  function startScrub(dir, display) {
+    if (!level || overviewMotion) return null;
+    const order = level === 1 ? browseOrder(display) : detailItems().map(item => item.id);
+    if (!order.length) return null;
+    rings[level].getAnimations().forEach(animation => animation.cancel());
+    const cursor = level === 1 ? selected : detailWindow;
+    const start = Math.max(0, order.indexOf(cursor));
+    if (level === 1 && workspaceRing.parentElement !== world) world.append(workspaceRing);
+    return { dir, level, order, start, progress: 0, index: start };
+  }
+
+  function scrubBox(depth, id) {
+    return depth === 1 ? workspaceBox(id) : boxIn(windowViews.get(id), detail);
+  }
+
+  function selectScrubItem(gesture, index) {
+    if (gesture.level === 1) selectWorkspace(gesture.order[index], true, false);
+    else {
+      detailWindow = gesture.order[index];
+      pendingClose = undefined;
+      setActionStatus();
+      syncWindowSelection(false);
+    }
+  }
+
+  function followScrub(gesture, progress) {
+    const { dir, order, start, level: depth } = gesture;
+    gesture.progress = progress;
+    const direction = dir === 'right' ? 1 : -1;
+    const position = start + direction * progress;
+    const bounded = Math.min(order.length - 1, Math.max(0, position));
+    const index = Math.round(bounded);
+    if (gesture.index !== index) {
+      gesture.index = index;
+      gesture.bump = performance.now();
+      selectScrubItem(gesture, index);
+    }
+    const before = scrubBox(depth, order[Math.floor(bounded)]);
+    const after = scrubBox(depth, order[Math.ceil(bounded)]);
+    if (!before || !after) return;
+    const blend = bounded % 1;
+    const excess = position - bounded;
+    const box = before.map((value, i) => value + (after[i] - value) * blend);
+    box[0] += 30 * excess / (1 + Math.abs(excess));
+    const pulse = !reducedMotion.matches && gesture.bump ? Math.max(0, 3 * (1 - (performance.now() - gesture.bump) / 135)) : 0;
+    paintRing(rings[depth], box, pulse);
+    return box;
+  }
+
+  async function releaseScrub(gesture, k, flick = 0, animate = true) {
+    const { order, start, dir, progress, level: depth } = gesture;
+    const direction = dir === 'right' ? 1 : -1;
+    const index = Math.max(0, Math.min(order.length - 1, Math.round(start + direction * (progress + flick))));
+    const ring = rings[depth];
+    const from = followScrub(gesture, progress);
+    selectScrubItem(gesture, index);
+    const to = scrubBox(depth, order[index]);
+    paintRing(ring, to);
+    if (animate && !k?.fast && !reducedMotion.matches && from && to) {
+      const animation = ring.animate([
+        { ...ringFrame(from, 3), easing: 'cubic-bezier(.2,.76,.35,1)' },
+        { ...ringFrame(to, 5), offset: .62, easing: 'ease-out' },
+        ringFrame(to, 3),
+      ], { duration: 300 });
+      if (k) animation.id = 'demo-scrub';
+      try {
+        await animation.finished;
+      } catch (error) {
+        if (error.name !== 'AbortError') throw error;
+        if (k) throw { dkAbort: true };
+      }
+    }
+  }
+
+  function cancelGesture() {
+    if (!liveGesture) return;
+    if (liveGesture.order) releaseScrub(liveGesture, undefined, 0, false);
+    else {
+      const { from, target, progress } = liveGesture;
+      const next = Math.round(from + (target - from) * progress);
+      finishLevel(next);
+    }
+    liveGesture = undefined;
+  }
+
+  function cycleSameApp() {
+    const item = windowById(detailWindow);
+    if (!item) return;
+    if (appScope) {
+      appScope = undefined;
+      if (item.ws !== detailWorkspace) detailWindow = undefined;
+    } else {
+      appScope = item.bundle;
+    }
+    setActionStatus();
+    renderDetail();
+    updateHud();
+  }
+
+  function applyAction(action, arg) {
+    if (level !== 2) return;
+    const item = windowById(detailWindow);
+    if (action !== 'close') pendingClose = undefined;
+    setActionStatus();
+    if (action === 'previous') return go(previousWorkspace);
+    if (!item) return;
+    switch (action) {
+      case 'go':
+        return go(item.ws, item.id);
+      case 'cycle':
+        return cycleSameApp();
+      case 'send':
+        if (arg) return moveWindow(item.id, arg);
+        setActionStatus('Choose a workspace below.');
+        destinations.querySelector('button').focus({ preventScroll: true });
+        return;
+      case 'monitor': {
+        const other = desk.find(display => display.id !== displayFor(item.ws).id);
+        return moveWindow(item.id, visible[`monitor${other.id}`]);
+      }
+      case 'layout': {
+        const layout = arg ?? (item.layout === 'tiles' ? 'accordion' : 'tiles');
+        const axis = item.layout === layout && arg ? (item.axis === 'horizontal' ? 'vertical' : 'horizontal') : item.axis;
+        for (const sibling of forWorkspace(item.ws)) {
+          if (sibling.floating === item.floating) Object.assign(sibling, { layout, axis });
+        }
+        break;
+      }
+      case 'float':
+        clearJoin(item);
+        item.floating = !item.floating;
+        break;
+      case 'fullscreen':
+        item.fullscreen = !item.fullscreen;
+        break;
+      case 'resize':
+        item.size = Math.max(.55, Math.min(2.5, item.size + (arg ?? .19)));
+        break;
+      case 'move':
+      case 'join': {
+        if (!arg) {
+          actionDirections.innerHTML = Object.values(directions).map((direction, index) =>
+            `<button type="button" data-action="${action}" data-direction="${direction}" aria-label="${direction.slice(5)}">${'←↓↑→'[index]}</button>`).join('');
+          setActionStatus('Choose a direction.');
+          actionDirections.hidden = false;
+          return;
+        }
+        const options = [...windowViews].filter(([id]) => windowById(id).ws === item.ws);
+        const other = windowById(nearest(windowViews.get(item.id), options, arg));
+        if (!other) {
+          setActionStatus('No window in that direction.');
+          return;
+        }
+        const from = windows.indexOf(item);
+        const to = windows.indexOf(other);
+        windows.splice(from, 1);
+        windows.splice(to, 0, item);
+        if (action === 'join') {
+          clearJoin(item);
+          clearJoin(other);
+          item.joined = other.id;
+          other.joined = item.id;
+          item.axis = other.axis = arg === 'ArrowUp' || arg === 'ArrowDown' ? 'vertical' : 'horizontal';
+          setActionStatus(`Joined with ${other.app}.`);
+        }
+        break;
+      }
+      case 'close':
+        if (pendingClose !== item.id) {
+          pendingClose = item.id;
+          setActionStatus('Press Delete again to close this window.');
+          return;
+        }
+        windows = windows.filter(window => window !== item);
+        if (focusedWindow === item.id) focusedWindow = undefined;
+        if (!detailItems().length) appScope = undefined;
+        pendingClose = undefined;
+        clearJoin(item);
+        setActionStatus(`Closed ${item.app}.`);
+        break;
+    }
+    render();
+    updateHud();
+  }
+
+  document.getElementById('action-keys').innerHTML = actions.map(([id, label, keys]) =>
+    `<button type="button" data-action="${id}"><span>${label}</span><kbd>${keys}</kbd></button>`).join('');
+
+  document.addEventListener('focusin', event => {
+    const tile = event.target.closest('#detail [data-window]');
+    if (tile && level === 2) {
+      if (detailWindow !== tile.dataset.window) pendingClose = undefined;
+      detailWindow = tile.dataset.window;
+      syncWindowSelection();
+    }
+    const ws = event.target.closest('#overview [data-ws]')?.dataset.ws;
+    if (ws && level === 1) selectWorkspace(ws);
+  });
+
+  document.addEventListener('click', event => {
+    const mode = event.target.closest('[data-snapshot]');
+    if (mode) return load(mode.dataset.snapshot);
+    const action = event.target.closest('[data-action]');
+    if (action) return applyAction(action.dataset.action, action.dataset.direction);
+    const tile = event.target.closest('[data-window]');
+    if (tile && level && !overviewMotion) {
+      const item = windowById(tile.dataset.window);
+      if (item) return go(item.ws, item.id);
+    }
+    const target = event.target.closest('[data-drop-ws], [data-ws]');
+    if (target && !overviewMotion) {
+      const ws = target.dataset.dropWs ?? target.dataset.ws;
+      return level === 2 ? applyAction('send', ws) : go(ws);
+    }
+    if (!menu.contains(event.target)) {
+      emptyPinned = false;
+      showEmpty(false);
+    }
+  });
+
+  emptyToggle.addEventListener('click', () => {
+    emptyPinned = !emptyPinned;
+    showEmpty(emptyPinned);
+  });
+  menu.addEventListener('pointerenter', () => showEmpty(true));
+  menu.addEventListener('pointerleave', () => {
+    if (emptyPinned || menu.contains(document.activeElement)) return;
+    emptyCloseTimer = setTimeout(() => showEmpty(false), 155);
+  });
+  menu.addEventListener('focusout', event => {
+    if (!menu.contains(event.relatedTarget) && !emptyPinned && !menu.matches(':hover')) showEmpty(false);
+  });
+  menu.addEventListener('dragenter', () => {
+    if (dragId) showEmpty(true);
+  });
+  menu.addEventListener('dragover', event => {
+    if (dragId) event.preventDefault();
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.target.closest('.dk-bar') || event.altKey || event.metaKey || event.isComposing) return;
+    const key = event.key.toLowerCase();
+    const dir = directions[key] ?? (key.startsWith('arrow') ? event.key : undefined);
+    const ws = /^(Digit|Key)/.test(event.code) ? event.code.slice(-1) : key.toUpperCase();
+    let run;
+    if (key === 'escape' && !event.ctrlKey && (level || overviewMotion)) run = () => keyboardZoom(0);
+    else if (key === 'pageup' && level < 2 && !event.ctrlKey) run = () => keyboardZoom(level + 1);
+    else if (key === 'pagedown' && level && !event.ctrlKey) run = () => keyboardZoom(level - 1);
+    else if (!level || overviewMotion) return;
+    else if (level === 2) {
+      if (event.ctrlKey) {
+        if (directions[key]) run = () => applyAction('join', dir);
+      } else if (event.shiftKey) {
+        if (directions[key]) run = () => applyAction('move', dir);
+        else if (key === 'f') run = () => applyAction('fullscreen');
+        else if (key === 'tab') run = () => applyAction('monitor');
+        else if (names.includes(ws)) run = () => applyAction('send', ws);
+      } else {
+        const shortcuts = { a: 'cycle', f: 'float', backspace: 'close', delete: 'close', tab: 'previous' };
+        const action = shortcuts[key];
+        if (action && !(action === 'close' && event.repeat)) run = () => applyAction(action);
+        else if (key === '/' || key === ',') run = () => applyAction('layout', key === '/' ? 'tiles' : 'accordion');
+        else if (key === '-' || key === '=') run = () => applyAction('resize', key === '-' ? -.19 : .19);
+      }
+    }
+    if (!run && !event.ctrlKey && !event.shiftKey) {
+      if (dir) {
+        run = () => {
+          if (level === 1) {
+            const next = nearest(views.get(selected), views, dir);
+            if (next) selectWorkspace(next, true);
+          } else {
+            const ids = detailItems().map(item => item.id);
+            const offset = dir === 'ArrowLeft' ? -1 : 1;
+            const horizontal = dir === 'ArrowLeft' || dir === 'ArrowRight';
+            const close = appScope && horizontal ? undefined : nearest(windowViews.get(detailWindow), windowViews, dir);
+            const next = close ?? (horizontal ? ids[ids.indexOf(detailWindow) + offset] : undefined);
+            if (next) {
+              detailWindow = next;
+              pendingClose = undefined;
+              setActionStatus();
+              syncWindowSelection();
+            }
+          }
+        };
+      } else if (key === 'tab' && level === 1) {
+        run = () => go(previousWorkspace);
+      } else if (key === 'enter' && !event.target.closest('button:not(.tile):not([data-ws])')) {
+        run = () => level === 1 ? go(selected) : applyAction('go');
+      } else if (names.includes(ws)) {
+        run = () => {
+          if (level === 1) {
+            if (views.get(ws)?.closest('#empty-popover')) {
+              emptyPinned = true;
+              showEmpty(true);
+            }
+            selectWorkspace(ws, true);
+          } else {
+            selectWorkspace(ws);
+            openDetail();
+          }
+        };
+      }
+    }
+    if (run) {
+      event.preventDefault();
+      run();
+    }
+  });
+
+  stage.addEventListener('dragstart', event => {
+    const tile = event.target.closest('[data-window]');
+    if (!tile) return;
+    dragId = tile.dataset.window;
+    event.dataTransfer.setData('text/plain', dragId);
+    event.dataTransfer.effectAllowed = 'move';
+    requestAnimationFrame(() => {
+      if (dragId === tile.dataset.window) tile.classList.add('dragging');
+    });
+  });
+
+  stage.addEventListener('dragover', event => {
+    if (!dragId) return;
+    const target = event.target.closest('[data-drop-ws]');
+    if (target !== dropTarget) {
+      clearDrop();
+      dropTarget = target;
+      dropTarget?.classList.add('drop-target');
+    }
+    if (target) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    }
+  });
+
+  stage.addEventListener('dragleave', event => {
+    if (dropTarget?.contains(event.target) && !dropTarget.contains(event.relatedTarget)) clearDrop();
+  });
+  stage.addEventListener('drop', event => {
+    const target = event.target.closest('[data-drop-ws]');
+    if (!dragId || !target) return;
+    event.preventDefault();
+    moveWindow(dragId, target.dataset.dropWs);
+    dragId = null;
+    clearDrop();
+  });
+  stage.addEventListener('dragend', () => {
+    dragId = null;
+    stage.querySelectorAll('.dragging').forEach(tile => tile.classList.remove('dragging'));
+    clearDrop();
+    if (!emptyPinned && !menu.matches(':hover')) showEmpty(false);
+  });
+
+  function touchCenter(touches) {
+    return [...touches].reduce(([x, y], touch) => [x + touch.clientX / 4, y + touch.clientY / 4], [0, 0]);
+  }
+
+  stage.addEventListener('touchstart', event => {
+    if (event.touches.length !== 4 || event.target.closest('.dk-bar')) return;
+    event.preventDefault();
+    if (demoState.textContent !== 'Interactive') {
+      demo.stop();
+      syncDemoState();
+    }
+    const [x, y] = touchCenter(event.touches);
+    const display = Number(event.target.closest('[data-display]')?.dataset.display);
+    touchGesture = { x, y, display: desk.find(item => item.id === display) ?? displayFor(focusedWorkspace), start: performance.now() };
+  }, { passive: false });
+
+  stage.addEventListener('touchmove', event => {
+    if (!touchGesture || event.touches.length !== 4) return;
+    event.preventDefault();
+    const [x, y] = touchCenter(event.touches);
+    const dx = x - touchGesture.x;
+    const dy = y - touchGesture.y;
+    const horizontal = liveGesture ? Boolean(liveGesture.order) : Math.abs(dx) > Math.abs(dy);
+    if (!liveGesture && Math.hypot(dx, dy) < 6) return;
+    touchGesture.moved = true;
+    if (!liveGesture) {
+      liveGesture = horizontal ? startScrub(dx > 0 ? 'right' : 'left', touchGesture.display) : startVertical(dy < 0 ? 'up' : 'down');
+    }
+    if (!liveGesture) return;
+    if (horizontal) {
+      followScrub(liveGesture, dx / 68 * (liveGesture.dir === 'right' ? 1 : -1));
+    } else {
+      followVertical(liveGesture, Math.max(0, Math.min(1, dy / 150 * (liveGesture.dir === 'up' ? -1 : 1))));
+    }
+  }, { passive: false });
+
+  stage.addEventListener('touchend', event => {
+    if (!touchGesture || event.touches.length >= 4) return;
+    event.preventDefault();
+    const elapsed = performance.now() - touchGesture.start;
+    if (liveGesture?.order) {
+      const fast = elapsed < 210 && Math.abs(liveGesture.progress) > .45;
+      releaseScrub(liveGesture, undefined, fast ? Math.sign(liveGesture.progress) : 0);
+    } else if (liveGesture) {
+      releaseVertical(liveGesture);
+    } else if (!touchGesture.moved && elapsed < 320 && level && !overviewMotion) {
+      if (level === 1) go(selected);
+      else applyAction('go');
+    }
+    liveGesture = touchGesture = undefined;
+  }, { passive: false });
+  stage.addEventListener('touchcancel', () => {
+    cancelGesture();
+    touchGesture = undefined;
+  });
+
+  document.getElementById('close').addEventListener('click', () => keyboardZoom(0));
+  document.getElementById('detail-back').addEventListener('click', () => keyboardZoom(1));
+  inspect.addEventListener('click', () => keyboardZoom(2));
+  cycleApp.addEventListener('click', cycleSameApp);
+  openButton.addEventListener('click', () => keyboardZoom(1));
+  addEventListener('resize', () => {
+    resize();
+    syncWorkspaceSelection();
+    if (level === 2) syncWindowSelection();
+  });
+  world.addEventListener('scroll', () => {
+    if (!liveGesture) syncWorkspaceSelection();
+  }, true);
+  resize();
+
+  function resetDemo() {
+    for (const ring of Object.values(rings)) ring.getAnimations().forEach(animation => animation.cancel());
+    finishLevel(0);
+    touchGesture = undefined;
+    stage.classList.remove('horizontal-swipe', 'down-swipe', 'tap-swipe');
+    load('busy');
+  }
+
+  async function demoVertical(k, dir, ms, amount = 1) {
+    const gesture = startVertical(dir);
+    liveGesture = gesture;
+    if (dir === 'up' && gesture.target === 1 && amount === 1) selectWorkspace('1');
+    stage.classList.toggle('down-swipe', dir === 'down');
+    k.hud(amount < .5 ? 'Closed · Release to cancel the peek' : `${hudText(gesture.origin)} · Release to ${releaseHints[gesture.target]}`);
+    await k.swipe(dir, ms, p => followVertical(gesture, p), amount);
+    stage.classList.remove('down-swipe');
+    liveGesture = undefined;
+    await releaseVertical(gesture, k);
+  }
+
+  async function demoScrub(k, dir, ms = 980) {
+    const gesture = startScrub(dir, desk[0]);
+    liveGesture = gesture;
+    stage.classList.add('horizontal-swipe');
+    await k.swipe(dir, ms, p => followScrub(gesture, p));
+    stage.classList.remove('horizontal-swipe');
+    liveGesture = undefined;
+    await releaseScrub(gesture, k);
+  }
+
+  const demo = DemoKit.create({
+    stage,
+    reset: resetDemo,
+    autoplay: false,
+    steps: [
+      {
+        title: 'Desktop',
+        caption: 'You’re working in T3 Code on workspace F.',
+        estimate: 2900,
+        run(k) {
+          updateHud(k);
+          return k.wait(2400);
+        },
+      },
+      {
+        title: 'Swipe up',
+        caption: 'Swipe up with four fingers. The desktop pulls back to show both displays.',
+        estimate: 5100,
+        async run(k) {
+          await k.wait(350);
+          await demoVertical(k, 'up', 1120);
+          await k.wait(2610);
+        },
+      },
+      {
+        title: 'Scrub workspaces',
+        caption: 'Swipe right twice with four fingers, then left once. The ring follows your fingers back to workspace 2.',
+        estimate: 7700,
+        async run(k) {
+          await demoScrub(k, 'right', 1010);
+          await k.wait(360);
+          await demoScrub(k, 'right', 1010);
+          await k.wait(360);
+          await demoScrub(k, 'left', 1010);
+          await k.wait(2200);
+        },
+      },
+      {
+        title: 'Dig in',
+        caption: 'Swipe up again to see the windows on workspace 2. iTerm2 windows float.',
+        estimate: 5000,
+        async run(k) {
+          await k.wait(250);
+          await demoVertical(k, 'up', 1050);
+          await k.wait(2680);
+        },
+      },
+      {
+        title: 'Scrub windows & act',
+        caption: 'Swipe right to select the next window. Press Shift–F to make it fullscreen.',
+        estimate: 8600,
+        async run(k) {
+          await demoScrub(k, 'right');
+          await k.key('F', { shiftKey: true, target: detail, after: 1400 });
+          k.caption('Press A to see other iTerm2 windows. Swipe right to select the one on workspace F.');
+          await k.key('A', { target: detail, after: 900 });
+          updateHud(k);
+          await demoScrub(k, 'right');
+          await k.wait(3000);
+        },
+      },
+      {
+        title: 'Send a window',
+        caption: 'Press Shift–4 to send this iTerm2 window to workspace 4.',
+        estimate: 5100,
+        async run(k) {
+          await k.wait(550);
+          const send = k.key('4', { shiftKey: true, target: detail, after: 1050 });
+          updateHud(k);
+          await send;
+          k.caption('Workspace 4 now holds Figma and iTerm2. Workspace 2 stays open in detail.');
+          await k.wait(3000);
+        },
+      },
+      {
+        title: 'Back out',
+        caption: 'Swipe down with four fingers to see all workspaces again. Workspace 2 stays selected.',
+        estimate: 4650,
+        async run(k) {
+          await k.wait(250);
+          await demoVertical(k, 'down', 1050);
+          await k.wait(2330);
+        },
+      },
+      {
+        title: 'Go',
+        caption: 'Swipe right to select workspace 3, then tap with four fingers to open Chrome.',
+        estimate: 5350,
+        async run(k) {
+          await demoScrub(k, 'right');
+          await k.wait(350);
+          let commit;
+          stage.classList.add('tap-swipe');
+          await k.tap(() => {
+            k.hud(`Going to workspace ${selected}`);
+            commit = go(selected, undefined, k).catch(error => error);
+          });
+          stage.classList.remove('tap-swipe');
+          const error = await commit;
+          if (error) throw error;
+          await k.wait(2550);
+        },
+      },
+      {
+        title: 'Peek & cancel',
+        caption: 'Swipe up partway, then lift your fingers. The overview closes and Chrome stays in front.',
+        estimate: 4100,
+        async run(k) {
+          await k.wait(500);
+          await demoVertical(k, 'up', 780, .3);
+          await k.wait(1800);
+        },
+      },
+    ],
+  });
+
+  const demoState = stage.querySelector('.dk-state');
+  function syncDemoState() {
+    const state = demoState.textContent;
+    stage.classList.toggle('demo-mode', state !== 'Interactive');
+    const scrubMotion = Object.values(rings).flatMap(ring => ring.getAnimations().filter(animation => animation.id === 'demo-scrub'));
+    if (state === 'Interactive') {
+      stage.classList.remove('horizontal-swipe', 'down-swipe', 'tap-swipe');
+      for (const animation of scrubMotion) animation.cancel();
+      if (overviewMotion) finishLevel(Math.max(0, Math.min(2, Math.round(zoomProgress()))));
+      cancelGesture();
+    } else {
+      const motions = [...scrubMotion, overviewMotion].filter(Boolean);
+      for (const animation of motions) {
+        if (state === 'Paused') animation.pause();
+        else animation.play();
+      }
+    }
+  }
+  new MutationObserver(syncDemoState).observe(demoState, { childList: true });
+  resetDemo();
+  syncDemoState();
+  demo.play();
+</script>
+</body>
+</html>

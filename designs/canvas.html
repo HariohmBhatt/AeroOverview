@@ -1,0 +1,3945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AeroOverview — Canvas (Bold Editorial Spaces)</title>
+<style>
+  :root {
+    --bg-outer: #09090c;
+    --ink: #f4f1ea;
+    --ink-dim: rgba(244, 241, 234, 0.62);
+    --ink-faint: rgba(244, 241, 234, 0.28);
+    --hairline: rgba(244, 241, 234, 0.14);
+    --hairline-strong: rgba(244, 241, 234, 0.34);
+    --surface: rgba(22, 22, 27, 0.72);
+    --surface-elevated: rgba(30, 30, 38, 0.88);
+    --serif: "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-outer);
+    font-family: var(--sans);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Fixed 1920x1080 stage scaled to fit any viewport */
+  #stage {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 1920px;
+    height: 1080px;
+    transform-origin: center center;
+    overflow: hidden;
+    background: #101116;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75);
+  }
+
+  /* ================= DESKTOP LAYER ================= */
+  .desktop-layer {
+    position: absolute;
+    inset: 0;
+    transform-origin: center center;
+    will-change: transform, filter;
+    background:
+      radial-gradient(1100px 760px at 18% 22%, rgba(232, 141, 90, 0.26), transparent 65%),
+      radial-gradient(960px 800px at 82% 28%, rgba(92, 114, 235, 0.28), transparent 64%),
+      radial-gradient(1200px 700px at 52% 90%, rgba(168, 85, 247, 0.18), transparent 65%),
+      linear-gradient(145deg, #12131c 0%, #171522 48%, #0f1218 100%);
+  }
+
+  .desktop-grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.035;
+    background-image: radial-gradient(#fff 1px, transparent 0);
+    background-size: 24px 24px;
+    pointer-events: none;
+  }
+
+  .macos-menubar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 32px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(14, 14, 19, 0.62);
+    backdrop-filter: blur(18px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.9);
+    z-index: 4;
+  }
+
+  .menubar-left, .menubar-right {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .menubar-apple { font-size: 15px; font-weight: 700; }
+  .menubar-app { font-weight: 700; }
+  .menubar-muted { opacity: 0.72; font-weight: 400; }
+
+  .menubar-ws-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+  .menubar-ws-pill:hover { background: rgba(255, 255, 255, 0.18); }
+
+  .menubar-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #b388ff;
+  }
+
+  .desktop-workspace-area {
+    position: absolute;
+    top: 48px;
+    left: 26px;
+    right: 26px;
+    bottom: 122px;
+    display: grid;
+    gap: 16px;
+    z-index: 2;
+  }
+
+  .desktop-empty-state {
+    margin: auto;
+    text-align: center;
+    opacity: 0.55;
+  }
+  .desktop-empty-state .big-ghost {
+    font-family: var(--serif);
+    font-size: 180px;
+    font-weight: 900;
+    line-height: 1;
+    color: transparent;
+    -webkit-text-stroke: 2px rgba(244, 241, 234, 0.25);
+  }
+  .desktop-empty-state p {
+    margin-top: 12px;
+    font-size: 16px;
+    letter-spacing: 0.04em;
+  }
+
+  .desktop-win {
+    background: rgba(20, 21, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+  }
+
+  .desktop-win-bar {
+    height: 38px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.78);
+  }
+
+  .traffic-lights {
+    display: flex;
+    gap: 7px;
+  }
+  .traffic-lights i {
+    width: 11px; height: 11px; border-radius: 50%; display: block;
+  }
+  .traffic-lights i:nth-child(1) { background: #ff5f57; }
+  .traffic-lights i:nth-child(2) { background: #febc2e; }
+  .traffic-lights i:nth-child(3) { background: #28c840; }
+
+  .desktop-win-body {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+  }
+
+  /* Desktop Dock */
+  .macos-dock {
+    position: absolute;
+    left: 50%;
+    bottom: 58px;
+    transform: translateX(-50%);
+    height: 54px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-radius: 18px;
+    background: rgba(22, 22, 28, 0.62);
+    backdrop-filter: blur(22px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+    z-index: 4;
+  }
+
+  .dock-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 14px;
+    color: #fff;
+    position: relative;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 10px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    transition: transform 0.18s ease;
+  }
+  .dock-icon:hover { transform: translateY(-4px) scale(1.08); }
+  .dock-icon.active::after {
+    content: "";
+    position: absolute;
+    bottom: -6px;
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .dock-sep {
+    width: 1px; height: 28px; background: rgba(255, 255, 255, 0.16);
+  }
+  .dock-open-btn {
+    padding: 0 12px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dock-open-btn:hover { background: rgba(255, 255, 255, 0.2); }
+
+  /* ================= OVERVIEW OVERLAY ================= */
+  .overview-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 11, 15, 0.84);
+    backdrop-filter: blur(28px);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 10;
+    will-change: opacity;
+  }
+
+  .overview-layer {
+    position: absolute;
+    inset: 0;
+    padding: 28px 44px 128px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    z-index: 20;
+    pointer-events: none;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .overview-layer.interactive {
+    pointer-events: auto;
+  }
+
+  /* Editorial Masthead */
+  .masthead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--hairline);
+    flex-shrink: 0;
+    will-change: transform, opacity;
+  }
+
+  .masthead-left {
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+  }
+
+  .brand-wordmark {
+    font-family: var(--serif);
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .brand-wordmark span {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--ink-dim);
+  }
+
+  .edition-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .masthead-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .segmented-toggle {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--hairline);
+  }
+  .segmented-toggle button {
+    all: unset;
+    cursor: pointer;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    transition: background 0.18s, color 0.18s;
+  }
+  .segmented-toggle button.active {
+    background: var(--ink);
+    color: #111116;
+    font-weight: 700;
+  }
+
+  .kbd-legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--hairline);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-dim);
+  }
+  .kbd-legend kbd {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 10px;
+  }
+
+  .close-overview-btn {
+    all: unset;
+    cursor: pointer;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--hairline-strong);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    transition: background 0.16s;
+  }
+  .close-overview-btn:hover { background: rgba(255, 255, 255, 0.12); }
+
+  /* ================= EDITORIAL WORKSPACE SPREAD ================= */
+  .editorial-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 500px;
+    gap: 28px;
+  }
+
+  .monitor-column {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: 12px;
+  }
+
+  .section-kicker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+  .section-kicker strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* Monitor 1 asymmetric editorial grid */
+  .m1-spread {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  /* Monitor 2 column (Inset MacBook 14" + Monitor 2 workspaces) */
+  .m2-column {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-left: 28px;
+    border-left: 1px solid var(--hairline);
+    min-height: 0;
+  }
+
+  .mbp-inset {
+    position: relative;
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+    background: rgba(16, 17, 22, 0.86);
+    border: 1px solid var(--hairline);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mbp-screen {
+    position: relative;
+    height: 126px;
+    border-radius: 8px;
+    overflow: hidden;
+    background:
+      radial-gradient(240px 140px at 78% 20%, rgba(179, 136, 255, 0.35), transparent 65%),
+      radial-gradient(200px 120px at 20% 80%, rgba(232, 141, 90, 0.25), transparent 65%),
+      #14151e;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 18px 12px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mbp-notch {
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 68px; height: 11px;
+    background: #08080b;
+    border-bottom-left-radius: 6px;
+    border-bottom-right-radius: 6px;
+    z-index: 3;
+  }
+
+  .mbp-mini-cards {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    height: 100%;
+    align-items: stretch;
+  }
+
+  .mbp-mini-ws {
+    flex: 1;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: border-color 0.16s, background 0.16s;
+  }
+  .mbp-mini-ws.active {
+    border-color: var(--ws-accent, #b388ff);
+    background: rgba(179, 136, 255, 0.12);
+  }
+  .mbp-mini-ws .mini-g {
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 900;
+    line-height: 0.9;
+    color: var(--ws-accent, #b388ff);
+  }
+  .mbp-mini-ws .mini-l {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--ink-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m2-spread {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .m2-spread.count-many {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* ================= WORKSPACE EDITORIAL TILE ================= */
+  .ws-tile {
+    position: relative;
+    border-radius: 18px;
+    background: rgba(24, 24, 30, 0.78);
+    border: 1px solid var(--hairline);
+    padding: 18px 22px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    cursor: pointer;
+    will-change: transform, opacity;
+    transition: border-color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .is-scrubbing .ws-tile,
+  .is-scrubbing .ws-glyph,
+  .is-scrubbing .win-card,
+  .is-scrubbing .masthead,
+  .is-scrubbing .empty-ticker {
+    transition: none !important;
+  }
+
+  .ws-tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(420px 260px at 14% 72%, color-mix(in srgb, var(--ws-accent) 22%, transparent), transparent 72%);
+    opacity: 0.7;
+    pointer-events: none;
+    transition: opacity 0.24s ease;
+  }
+
+  .ws-tile:hover,
+  .ws-tile.is-hovered {
+    border-color: color-mix(in srgb, var(--ws-accent) 70%, #fff);
+    background: rgba(30, 30, 39, 0.9);
+    box-shadow: 0 20px 52px rgba(0, 0, 0, 0.48), 0 0 0 1px color-mix(in srgb, var(--ws-accent) 45%, transparent);
+    transform: translateY(-3px);
+  }
+  .ws-tile:hover::before,
+  .ws-tile.is-hovered::before { opacity: 1; }
+
+  .ws-tile.is-selected {
+    border-color: color-mix(in srgb, var(--ws-accent) 75%, #fff);
+    box-shadow: 0 22px 56px rgba(0, 0, 0, 0.56);
+  }
+
+  .ws-tile.drop-target {
+    border-color: var(--ws-accent) !important;
+    box-shadow: 0 0 0 3px var(--ws-accent), 0 24px 60px rgba(0, 0, 0, 0.6) !important;
+    transform: scale(1.015);
+  }
+
+  .ws-tile.is-switching {
+    animation: ws-flash 0.32s ease;
+  }
+  @keyframes ws-flash {
+    0% { box-shadow: 0 0 0 2px #fff; }
+    50% { box-shadow: 0 0 0 8px var(--ws-accent); background: rgba(255, 255, 255, 0.16); }
+    100% { box-shadow: 0 0 0 2px #fff; }
+  }
+
+  .ws-header {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .ws-meta-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ws-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--ink-dim);
+    background: rgba(0, 0, 0, 0.25);
+  }
+  .ws-tag.is-live {
+    color: #111;
+    background: var(--ws-accent);
+    border-color: transparent;
+    font-weight: 700;
+  }
+  .ws-tag.is-sel {
+    color: #111;
+    background: var(--ink);
+    border-color: transparent;
+    font-weight: 700;
+  }
+
+  .ws-action-hint {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    opacity: 0;
+    white-space: nowrap;
+    transition: opacity 0.18s;
+  }
+  .m2-spread.count-many .ws-action-hint { display: none; }
+  .m2-spread.count-many .ws-tile { padding: 14px 16px 12px; }
+  .ws-tile:hover .ws-action-hint,
+  .ws-tile.is-hovered .ws-action-hint,
+  .ws-tile.is-selected .ws-action-hint {
+    opacity: 1;
+  }
+
+  /* Giant Display Glyph */
+  .ws-glyph {
+    position: absolute;
+    left: 16px;
+    bottom: 24px;
+    font-family: var(--serif);
+    font-size: 215px;
+    font-weight: 900;
+    line-height: 0.78;
+    letter-spacing: -0.05em;
+    color: var(--ws-accent);
+    opacity: 0.92;
+    pointer-events: none;
+    z-index: 1;
+    text-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s;
+  }
+  .m2-spread .ws-glyph {
+    font-size: 160px;
+    bottom: 26px;
+  }
+  .m2-spread.count-many .ws-glyph {
+    font-size: 104px;
+    left: 12px;
+    bottom: 24px;
+  }
+  .m1-spread.count-many .ws-glyph {
+    font-size: 145px;
+  }
+  .ws-tile:hover .ws-glyph,
+  .ws-tile.is-hovered .ws-glyph {
+    transform: translate(-4px, -4px) scale(1.05);
+    opacity: 1;
+  }
+
+  /* Fanned / Stacked Window Cards over the Giant Glyph */
+  .ws-cards-stage {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 8px 6px 8px 115px;
+    min-height: 0;
+  }
+  .m2-spread .ws-cards-stage {
+    padding-left: 88px;
+  }
+  .m2-spread.count-many .ws-cards-stage {
+    padding: 4px 2px 4px 66px;
+  }
+  .m2-spread.count-many .win-card {
+    width: 88%;
+    height: 80%;
+  }
+
+  .ws-card-deck {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    height: 100%;
+    max-height: 205px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .win-card {
+    position: absolute;
+    right: 0;
+    width: min(86%, 340px);
+    height: min(92%, 184px);
+    border-radius: 12px;
+    background: #171820;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    cursor: grab;
+    transform-origin: bottom right;
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s, border-color 0.22s;
+  }
+  .win-card:active { cursor: grabbing; }
+  .win-card.is-dragging-source { opacity: 0.3; }
+
+  /* Card fan default stack angles & offsets (1, 2, 3 cards) */
+  .ws-card-deck[data-count="1"] .win-card[data-idx="0"] {
+    transform: translate(0px, 0px) rotate(-1.5deg);
+  }
+  .ws-card-deck[data-count="2"] .win-card[data-idx="0"] {
+    transform: translate(-36px, 8px) rotate(-5.5deg);
+    z-index: 1;
+  }
+  .ws-card-deck[data-count="2"] .win-card[data-idx="1"] {
+    transform: translate(0px, -4px) rotate(1.5deg);
+    z-index: 2;
+  }
+  .ws-card-deck[data-count="3"] .win-card[data-idx="0"] {
+    transform: translate(-54px, 12px) rotate(-7.5deg);
+    z-index: 1;
+  }
+  .ws-card-deck[data-count="3"] .win-card[data-idx="1"] {
+    transform: translate(-24px, 2px) rotate(-2.5deg);
+    z-index: 2;
+  }
+  .ws-card-deck[data-count="3"] .win-card[data-idx="2"] {
+    transform: translate(4px, -6px) rotate(2.5deg);
+    z-index: 3;
+  }
+
+  /* Exposé-style spread on hover or selection */
+  .ws-tile:hover .ws-card-deck[data-count="1"] .win-card[data-idx="0"],
+  .ws-tile.is-hovered .ws-card-deck[data-count="1"] .win-card[data-idx="0"] {
+    transform: translate(-6px, -4px) rotate(0deg) scale(1.03);
+    border-color: rgba(255, 255, 255, 0.36);
+  }
+  .ws-tile:hover .ws-card-deck[data-count="2"] .win-card[data-idx="0"],
+  .ws-tile.is-hovered .ws-card-deck[data-count="2"] .win-card[data-idx="0"] {
+    transform: translate(-158px, 0px) rotate(-1deg) scale(0.96);
+  }
+  .ws-tile:hover .ws-card-deck[data-count="2"] .win-card[data-idx="1"],
+  .ws-tile.is-hovered .ws-card-deck[data-count="2"] .win-card[data-idx="1"] {
+    transform: translate(8px, 0px) rotate(1deg) scale(0.98);
+  }
+  .ws-tile:hover .ws-card-deck[data-count="3"] .win-card[data-idx="0"],
+  .ws-tile.is-hovered .ws-card-deck[data-count="3"] .win-card[data-idx="0"] {
+    transform: translate(-235px, 6px) rotate(-1.5deg) scale(0.88);
+  }
+  .ws-tile:hover .ws-card-deck[data-count="3"] .win-card[data-idx="1"],
+  .ws-tile.is-hovered .ws-card-deck[data-count="3"] .win-card[data-idx="1"] {
+    transform: translate(-112px, -4px) rotate(0deg) scale(0.92);
+  }
+  .ws-tile:hover .ws-card-deck[data-count="3"] .win-card[data-idx="2"],
+  .ws-tile.is-hovered .ws-card-deck[data-count="3"] .win-card[data-idx="2"] {
+    transform: translate(10px, 2px) rotate(1.5deg) scale(0.94);
+  }
+
+  .win-card:hover {
+    border-color: var(--ws-accent) !important;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
+    z-index: 10 !important;
+  }
+
+  .win-card-chrome {
+    height: 24px;
+    padding: 0 9px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+  }
+  .win-card-dots {
+    display: flex;
+    gap: 4px;
+  }
+  .win-card-dots i {
+    width: 6px; height: 6px; border-radius: 50%; display: block;
+    background: rgba(255, 255, 255, 0.25);
+  }
+  .win-card-title {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: rgba(244, 241, 234, 0.85);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .win-card-body {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* Editorial footer line ("what's here") */
+  .ws-footer {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .ws-whats-here {
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ws-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-dim);
+    flex-shrink: 0;
+  }
+
+  /* ================= EMPTY WORKSPACES TICKER ================= */
+  .empty-ticker {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 18px;
+    border-radius: 14px;
+    background: rgba(19, 19, 24, 0.72);
+    border: 1px solid var(--hairline);
+    will-change: transform, opacity;
+  }
+
+  .ticker-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    white-space: nowrap;
+    padding-right: 12px;
+    border-right: 1px solid var(--hairline);
+  }
+
+  .ticker-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .ticker-group-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--ink-faint);
+    margin-right: 2px;
+  }
+
+  .empty-glyph-pill {
+    width: 34px;
+    height: 36px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 800;
+    color: transparent;
+    -webkit-text-stroke: 1.25px rgba(244, 241, 234, 0.45);
+    border: 1px dashed rgba(244, 241, 234, 0.2);
+    background: rgba(255, 255, 255, 0.02);
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .empty-glyph-pill:hover,
+  .empty-glyph-pill.is-selected {
+    color: var(--ink);
+    -webkit-text-stroke: 0px;
+    border-style: solid;
+    border-color: var(--ink);
+    background: rgba(255, 255, 255, 0.1);
+    transform: translateY(-2px);
+  }
+  .empty-glyph-pill.drop-target {
+    color: #111;
+    -webkit-text-stroke: 0px;
+    background: #2ee59d;
+    border-color: #2ee59d;
+    border-style: solid;
+    transform: scale(1.22) translateY(-4px);
+    box-shadow: 0 8px 24px rgba(46, 229, 157, 0.45);
+  }
+
+  /* Drag ghost */
+  .drag-ghost {
+    position: absolute;
+    pointer-events: none;
+    z-index: 2000;
+    width: 280px;
+    height: 158px;
+    border-radius: 12px;
+    background: #1b1c26;
+    border: 2px solid #2ee59d;
+    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.72);
+    transform: translate(-50%, -50%) rotate(-3deg) scale(0.95);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ================= MINI STYLIZED UI TEMPLATES ================= */
+  .ui-browser-bar {
+    height: 14px; border-radius: 7px; background: rgba(255, 255, 255, 0.08);
+    display: flex; align-items: center; padding: 0 7px; gap: 5px;
+  }
+  .ui-browser-bar span { height: 4px; width: 45%; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
+  .ui-hero-block {
+    height: 36px; border-radius: 6px;
+    background: linear-gradient(120deg, color-mix(in srgb, var(--ws-accent) 40%, #1c1d26), rgba(255, 255, 255, 0.06));
+  }
+  .ui-cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 6px; flex: 1; }
+  .ui-box { border-radius: 5px; background: rgba(255, 255, 255, 0.05); padding: 5px; display: flex; flex-direction: column; gap: 4px; }
+  .ui-line { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); }
+  .ui-line.short { width: 60%; }
+  .ui-line.accent { background: var(--ws-accent); opacity: 0.75; width: 45%; }
+
+  .ui-term {
+    background: #0d1014; border-radius: 6px; padding: 7px; flex: 1;
+    display: flex; flex-direction: column; gap: 5px; font-family: var(--mono);
+  }
+  .ui-term-row { display: flex; gap: 6px; align-items: center; }
+  .ui-term-prompt { width: 22px; height: 5px; border-radius: 2px; background: #2ee59d; }
+  .ui-term-cmd { height: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.45); }
+
+  .ui-editor {
+    display: grid; grid-template-columns: 38px 1fr; gap: 6px; flex: 1;
+  }
+  .ui-sidebar { border-radius: 5px; background: rgba(255, 255, 255, 0.05); padding: 5px; display: flex; flex-direction: column; gap: 4px; }
+  .ui-code { border-radius: 5px; background: #10111a; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+
+  .ui-chat { flex: 1; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+  .ui-bubble { border-radius: 7px; padding: 6px; background: rgba(255, 255, 255, 0.07); width: 78%; display: flex; flex-direction: column; gap: 4px; }
+  .ui-bubble.me { align-self: flex-end; width: 58%; background: color-mix(in srgb, var(--ws-accent) 26%, transparent); }
+
+  .ui-notion { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .ui-notion-cover { height: 18px; border-radius: 4px; background: linear-gradient(90deg, rgba(244, 241, 234, 0.22), rgba(244, 241, 234, 0.05)); }
+  .ui-notion-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.04); }
+
+  /* ================= L1 SCRUB SPOTLIGHT & HAPTIC PULSE ================= */
+  .ws-tile .ws-glyph {
+    transform: scale(calc(1 + 0.13 * var(--prox, 0)));
+    opacity: calc(0.8 + 0.2 * var(--prox, 0));
+  }
+  .ws-tile.is-selected .ws-glyph {
+    transform: translate(-3px, -3px) scale(1.13);
+    opacity: 1;
+  }
+  @keyframes glyph-bump {
+    0% { transform: translate(-3px, -3px) scale(1.06); }
+    45% { transform: translate(-5px, -5px) scale(1.22); }
+    100% { transform: translate(-3px, -3px) scale(1.13); }
+  }
+  .ws-glyph.haptic-bump {
+    animation: glyph-bump 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .scrub-spotlight {
+    position: absolute;
+    pointer-events: none;
+    z-index: 40;
+    border-radius: 20px;
+    border: 2.5px solid #f4f1ea;
+    box-shadow: 0 0 0 1px rgba(17, 17, 22, 0.6), 0 0 36px color-mix(in srgb, var(--spot-accent, #f4f1ea) 38%, transparent);
+    opacity: 0;
+    will-change: left, top, width, height, opacity, transform;
+    transition: opacity 0.16s ease;
+  }
+  .scrub-spotlight::after {
+    content: attr(data-badge);
+    position: absolute;
+    top: -11px;
+    right: 16px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #f4f1ea;
+    color: #111116;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .scrub-spotlight[data-badge=""]::after { display: none; }
+
+  .ws-l2-btn {
+    all: unset;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(244, 241, 234, 0.12);
+    border: 1px solid rgba(244, 241, 234, 0.26);
+    color: var(--ink);
+    transition: background 0.16s, color 0.16s;
+  }
+  .ws-l2-btn:hover {
+    background: var(--ink);
+    color: #111116;
+  }
+
+  .masthead-level-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(244, 241, 234, 0.08);
+    border: 1px solid var(--hairline-strong);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .masthead-level-pill strong { color: var(--level-accent, #2ee59d); }
+
+  .editorial-body, .empty-ticker {
+    will-change: transform, opacity, filter;
+  }
+
+  /* ================= L2 WORKSPACE DETAIL LAYER ================= */
+  .l2-layer {
+    position: absolute;
+    inset: 0;
+    padding: 96px 44px 128px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    z-index: 30;
+    pointer-events: none;
+    opacity: 0;
+    overflow: hidden;
+    will-change: opacity, transform;
+  }
+  .l2-layer.interactive {
+    pointer-events: auto;
+  }
+
+  .l2-bg-glyph {
+    position: absolute;
+    left: 26px;
+    bottom: 106px;
+    font-family: var(--serif);
+    font-size: 460px;
+    font-weight: 900;
+    line-height: 0.74;
+    letter-spacing: -0.06em;
+    color: var(--l2-accent, #2ee59d);
+    opacity: 0.11;
+    pointer-events: none;
+    z-index: 0;
+    text-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+
+  .l2-header {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--hairline);
+    flex-shrink: 0;
+  }
+
+  .l2-title-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .l2-kicker {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--l2-accent, #2ee59d);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .l2-headline {
+    font-family: var(--serif);
+    font-size: 38px;
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1.02;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+  .l2-headline span.l2-sub {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-dim);
+    letter-spacing: -0.01em;
+  }
+
+  .l2-header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .l2-state-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--hairline-strong);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ink);
+  }
+  .l2-state-pill.is-accent {
+    background: color-mix(in srgb, var(--l2-accent, #2ee59d) 20%, transparent);
+    border-color: color-mix(in srgb, var(--l2-accent, #2ee59d) 60%, #fff);
+    color: #fff;
+  }
+  .l2-transfer-banner {
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(46, 229, 157, 0.18);
+    border: 1px solid #2ee59d;
+    color: #d7ffef;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    animation: dk-key 0.35s ease;
+    animation-fill-mode: none;
+  }
+
+  .l2-nav-btn {
+    all: unset;
+    cursor: pointer;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--hairline-strong);
+    background: rgba(255, 255, 255, 0.06);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink);
+    transition: background 0.16s, color 0.16s;
+  }
+  .l2-nav-btn:hover { background: var(--ink); color: #111116; }
+
+  /* App-grouped L2 stage */
+  .l2-stage {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 22px;
+    padding: 6px 0;
+  }
+
+  .l2-app-group {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-radius: 20px;
+    padding: 14px 16px 16px;
+    background: rgba(20, 21, 28, 0.72);
+    border: 1px solid var(--hairline);
+    min-width: 0;
+    flex: var(--group-grow, 1);
+  }
+  .l2-app-group.is-floating-group {
+    background: rgba(26, 28, 36, 0.84);
+    border-color: rgba(251, 191, 36, 0.38);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(251, 191, 36, 0.25);
+    transform: translateY(-8px);
+    z-index: 3;
+  }
+
+  .l2-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .l2-group-id {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .l2-app-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 13px;
+    color: #fff;
+    background: color-mix(in srgb, var(--grp-accent) 42%, #171820);
+    border: 1px solid color-mix(in srgb, var(--grp-accent) 70%, #fff);
+    flex-shrink: 0;
+  }
+  .l2-app-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .l2-app-bundle {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .l2-group-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .l2-count-chip {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--hairline);
+    color: var(--ink);
+  }
+  .l2-float-chip {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+  }
+  .l2-tiled-chip {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--hairline);
+    color: var(--ink-dim);
+  }
+
+  .l2-group-cards {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 16px;
+    position: relative;
+  }
+  .l2-app-group.is-accordion .l2-group-cards {
+    gap: 0;
+    padding-right: 48px;
+  }
+  .l2-app-group.is-accordion .l2-win-card:not(:first-child) {
+    margin-left: -130px;
+  }
+
+  .l2-win-card {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    border-radius: 14px;
+    background: #15161e;
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transform: scale(calc(0.985 + 0.035 * var(--prox, 0) + 0.025 * var(--size-delta, 0)));
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s, box-shadow 0.22s;
+  }
+  .is-scrubbing-h .l2-win-card,
+  .is-scrubbing-h .ws-tile,
+  .is-scrubbing-h .ws-glyph {
+    transition: none !important;
+  }
+  .l2-win-card.is-selected {
+    border-color: color-mix(in srgb, var(--win-accent, #f4f1ea) 68%, #fff);
+    box-shadow: 0 24px 62px rgba(0, 0, 0, 0.72);
+    z-index: 6;
+  }
+  .l2-win-card.is-fullscreen {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 2px #38bdf8, 0 26px 64px rgba(56, 189, 248, 0.28);
+  }
+  .l2-win-card.is-joined {
+    border-style: dashed;
+    border-color: #a78bfa;
+  }
+  .l2-win-card.haptic-bump {
+    animation: l2-bump 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes l2-bump {
+    0% { transform: scale(0.99); }
+    45% { transform: scale(1.045); }
+    100% { transform: scale(1.02); }
+  }
+
+  .l2-win-chrome {
+    height: 36px;
+    padding: 0 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.045);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+  }
+  .l2-win-chrome-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .l2-win-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .l2-win-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .l2-badge {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--ink-dim);
+  }
+  .l2-badge.is-float {
+    background: rgba(251, 191, 36, 0.2);
+    color: #fde68a;
+  }
+  .l2-badge.is-full {
+    background: rgba(56, 189, 248, 0.24);
+    color: #bae6fd;
+  }
+  .l2-badge.is-ws {
+    background: color-mix(in srgb, var(--win-accent) 26%, transparent);
+    color: #fff;
+  }
+  .l2-win-body {
+    flex: 1;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ================= L2 EDITORIAL ACTION BAR ================= */
+  .l2-action-bar {
+    position: relative;
+    z-index: 4;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 18px;
+    border-radius: 16px;
+    background: rgba(16, 17, 23, 0.9);
+    border: 1px solid var(--hairline-strong);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  }
+
+  .l2-inspector {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 290px;
+    padding-right: 16px;
+    border-right: 1px solid var(--hairline);
+  }
+  .l2-inspector-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .l2-inspector-app {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .l2-inspector-sub {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .l2-actions-grid {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    justify-content: flex-end;
+    flex: 1;
+  }
+
+  .l2-act-btn {
+    all: unset;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink);
+    transition: background 0.14s, border-color 0.14s, transform 0.14s;
+  }
+  .l2-act-btn kbd {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+  .l2-act-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.34);
+  }
+  .l2-act-btn.is-active {
+    background: color-mix(in srgb, var(--l2-accent, #2ee59d) 24%, rgba(255, 255, 255, 0.08));
+    border-color: var(--l2-accent, #2ee59d);
+    color: #fff;
+  }
+  .l2-act-btn.is-danger {
+    border-color: rgba(255, 95, 87, 0.5);
+    color: #fca5a5;
+  }
+  .l2-act-btn.is-triggered {
+    background: #f4f1ea;
+    color: #111116;
+    border-color: #f4f1ea;
+    transform: scale(1.06);
+  }
+  .l2-act-btn.is-triggered kbd {
+    background: #111116;
+    color: #f4f1ea;
+  }
+
+  /* Interactive persistent HUD hint (shown when DemoKit is paused/stopped) */
+  .interactive-hud {
+    position: absolute;
+    left: 50%;
+    bottom: 58px;
+    transform: translateX(-50%);
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(20, 21, 28, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: rgba(244, 241, 234, 0.92);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.03em;
+    backdrop-filter: blur(12px);
+    z-index: 45;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- Normal macOS Desktop Layer (starts visible on workspace F) -->
+  <div class="desktop-layer" id="desktopLayer">
+    <div class="desktop-grain"></div>
+    <header class="macos-menubar">
+      <div class="menubar-left">
+        <span class="menubar-apple"></span>
+        <span class="menubar-app" id="menubarApp">T3 Code (Nightly)</span>
+        <span class="menubar-muted">File</span>
+        <span class="menubar-muted">Edit</span>
+        <span class="menubar-muted">View</span>
+        <span class="menubar-muted">Window</span>
+      </div>
+      <div class="menubar-right">
+        <button class="menubar-ws-pill" id="menubarTrigger" title="Open AeroOverview (or swipe up)">
+          <span class="menubar-dot" id="menubarDot"></span>
+          <span id="menubarWsText">WS F · BUILT-IN</span>
+        </button>
+        <span class="menubar-muted">Wi-Fi · 88% · Sat 9:27 PM</span>
+      </div>
+    </header>
+
+    <main class="desktop-workspace-area" id="desktopArea"></main>
+
+    <div class="macos-dock" id="macosDock">
+      <div class="dock-icon" style="background:linear-gradient(145deg,#ff7e5f,#ff4b3a)" data-jump="1" title="Zen (WS 1)">Z</div>
+      <div class="dock-icon" style="background:linear-gradient(145deg,#1d2b28,#111816);color:#2ee59d;border:1px solid #2ee59d" data-jump="2" title="iTerm2 (WS 2)">&gt;_</div>
+      <div class="dock-icon" style="background:linear-gradient(145deg,#4d9bff,#2563eb)" data-jump="3" title="Chrome (WS 3)">C</div>
+      <div class="dock-icon" style="background:linear-gradient(145deg,#e88d5a,#b95c2d)" data-jump="D" title="Claude (WS D)">✦</div>
+      <div class="dock-icon active" style="background:linear-gradient(145deg,#b388ff,#6d28d9)" data-jump="F" title="T3 Code (WS F)">T3</div>
+      <div class="dock-icon" style="background:linear-gradient(145deg,#e7e5e4,#a8a29e);color:#111" data-jump="W" title="Notion (WS W)">N</div>
+      <div class="dock-sep"></div>
+      <button class="dock-open-btn" id="dockOpenBtn">⌃ AeroOverview</button>
+    </div>
+  </div>
+
+  <!-- Dimmed Backdrop -->
+  <div class="overview-backdrop" id="overviewBackdrop"></div>
+
+  <!-- Editorial Overview Overlay -->
+  <div class="overview-layer" id="overviewLayer">
+    <header class="masthead" id="masthead">
+      <div class="masthead-left">
+        <div class="brand-wordmark">Aero<span>Overview</span></div>
+        <div class="edition-meta" id="editionMeta">
+          <span>ISSUE: CANVAS</span>
+          <span>·</span>
+          <span id="editionCounts">6 ACTIVE · 25 EMPTY</span>
+          <span class="masthead-level-pill" id="mastheadLevelPill">L1 · OVERVIEW</span>
+        </div>
+      </div>
+      <div class="masthead-controls">
+        <div class="segmented-toggle" id="datasetToggle">
+          <button data-mode="today" class="active">Today</button>
+          <button data-mode="busy">Busy (Stress)</button>
+        </div>
+        <div class="kbd-legend" id="kbdLegend">
+          <span><kbd>4F ↑↓</kbd> Level</span>
+          <span><kbd>←</kbd><kbd>→</kbd> Scrub</span>
+          <span><kbd>↩ / Tap</kbd> Go</span>
+          <span><kbd>Esc</kbd> Back</span>
+        </div>
+        <button class="close-overview-btn" id="closeOverviewBtn">Close ✕</button>
+      </div>
+    </header>
+
+    <div class="editorial-body" id="editorialBody">
+      <section class="monitor-column">
+        <div class="section-kicker">
+          <span><strong>DISPLAY 01</strong> · EXTERNAL DISPLAY (MAIN · 1920×1080)</span>
+          <span id="m1Kicker">4 OCCUPIED · VISIBLE WS 3</span>
+        </div>
+        <div class="m1-spread" id="m1Spread"></div>
+      </section>
+
+      <aside class="m2-column">
+        <div class="section-kicker">
+          <span><strong>DISPLAY 02</strong> · BUILT-IN 14" NOTCH (1512×982)</span>
+          <span id="m2Kicker">2 OCCUPIED · VISIBLE WS F</span>
+        </div>
+        <div class="mbp-inset" id="mbpInset">
+          <div class="mbp-screen">
+            <div class="mbp-notch"></div>
+            <div class="mbp-mini-cards" id="mbpMiniCards"></div>
+          </div>
+        </div>
+        <div class="m2-spread" id="m2Spread"></div>
+      </aside>
+    </div>
+
+    <footer class="empty-ticker" id="emptyTicker">
+      <div class="ticker-label">EMPTY SPACES · CLICK OR DROP</div>
+      <div class="ticker-group" id="tickerM1"></div>
+      <div class="ticker-group" id="tickerM2" style="padding-left:12px;border-left:1px solid var(--hairline)"></div>
+    </footer>
+
+    <div class="scrub-spotlight" id="l1Spotlight" data-badge=""></div>
+  </div>
+
+  <!-- L2 Workspace Detail Overlay -->
+  <div class="l2-layer" id="l2Layer">
+    <div class="l2-bg-glyph" id="l2BgGlyph">2</div>
+    <header class="l2-header" id="l2Header">
+      <div class="l2-title-block">
+        <div class="l2-kicker" id="l2Kicker">LEVEL 02 · WORKSPACE 2 · EXTERNAL DISPLAY (MAIN)</div>
+        <div class="l2-headline">
+          <span id="l2HeadlineMain">Workspace 2</span>
+          <span class="l2-sub" id="l2HeadlineSub">iTerm2 · Cursor · 3 windows</span>
+        </div>
+      </div>
+      <div class="l2-header-right">
+        <span class="l2-transfer-banner" id="l2TransferBanner" style="display:none"></span>
+        <span class="l2-state-pill is-accent" id="l2LayoutPill">TILES HORIZONTAL</span>
+        <button class="l2-nav-btn" id="l2BackBtn">↓ L1 Overview</button>
+        <button class="l2-nav-btn" id="l2GoBtn">↩ Go</button>
+      </div>
+    </header>
+
+    <div class="l2-stage" id="l2Stage"></div>
+
+    <div class="l2-action-bar" id="l2ActionBar">
+      <div class="l2-inspector" id="l2Inspector">
+        <div class="l2-app-icon" id="l2InspIcon">iT</div>
+        <div class="l2-inspector-meta">
+          <div class="l2-inspector-app" id="l2InspApp">iTerm2</div>
+          <div class="l2-inspector-sub" id="l2InspSub">com.googlecode.iterm2 · FLOATING · TILES</div>
+        </div>
+      </div>
+      <div class="l2-actions-grid" id="l2ActionsGrid">
+        <button class="l2-act-btn" data-act="go"><kbd>↩</kbd> Go</button>
+        <button class="l2-act-btn" data-act="move"><kbd>⇧HJKL</kbd> Move</button>
+        <button class="l2-act-btn" data-act="join"><kbd>⌃HJKL</kbd> Join</button>
+        <button class="l2-act-btn" data-act="send4"><kbd>⇧4</kbd> Send WS 4</button>
+        <button class="l2-act-btn" data-act="monitor"><kbd>⇧Tab</kbd> Monitor</button>
+        <button class="l2-act-btn" data-act="layout"><kbd>/ ,</kbd> Tiles ↔ Acc</button>
+        <button class="l2-act-btn" data-act="float"><kbd>F</kbd> Float ↔ Tile</button>
+        <button class="l2-act-btn" data-act="fullscreen"><kbd>⇧F</kbd> Fullscreen</button>
+        <button class="l2-act-btn" data-act="resize"><kbd>− =</kbd> Resize</button>
+        <button class="l2-act-btn" data-act="appcycle"><kbd>A</kbd> Same App</button>
+        <button class="l2-act-btn" data-act="backforth"><kbd>Tab</kbd> Back/Forth</button>
+        <button class="l2-act-btn is-danger" data-act="close"><kbd>⌫</kbd> Close</button>
+      </div>
+    </div>
+
+    <div class="scrub-spotlight" id="l2Spotlight" data-badge=""></div>
+  </div>
+
+  <!-- Persistent HUD hint in Interactive mode -->
+  <div class="interactive-hud" id="interactiveHud"></div>
+</div>
+
+<script>
+/* AeroOverview DemoKit — shared "video-style" autoplay walkthrough for every design mockup.
+ *
+ * Inline this whole file into your design's <script> (designs must stay single-file), then:
+ *
+ *   DemoKit.create({
+ *     stage: document.querySelector('#stage'),   // the 16:9 element that is scaled to fit; overlays are placed inside it
+ *     reset: () => { ...restore the initial state: desktop on workspace F, overview closed, today data... },
+ *     steps: [                                    // the shared storyboard (see STORYBOARD below); each step is a chapter
+ *       { title: 'Working in F', caption: 'You are working in workspace F on the main display.', run: async k => { await k.wait(1800); } },
+ *       { title: 'Swipe up', caption: 'Four fingers up — the overview follows your fingers.', run: async k => {
+ *           await k.swipe('up', 900, p => myDesign.setOpenProgress(p));   // drive YOUR entry transition with progress 0→1
+ *           await myDesign.settleOpen();                                    // spring to fully open
+ *       } },
+ *       ...
+ *     ],
+ *   });
+ *
+ * Helpers on `k` (all honour pause and fast-forward; always use k.wait instead of setTimeout):
+ *   k.wait(ms)                       pause-aware sleep
+ *   k.caption(text)                  replace the caption (the step's `caption` is shown automatically)
+ *   k.moveTo(target, ms=700)         glide the fake cursor; target = Element | {x, y} in stage px (unscaled stage coords)
+ *   k.hover(target)                  moveTo + dispatch pointerover/mouseover/mouseenter/pointermove
+ *   k.click(target)                  moveTo + press animation + dispatch pointerdown/mousedown/pointerup/mouseup/click
+ *   k.key(key, opts)                 show a keycap toast and dispatch keydown/keyup on document (opts: {shiftKey, code, target})
+ *   k.type('W')                      k.key for each character
+ *   k.drag(from, to, ms=1100, hooks) cursor drag with pointer + mouse events; if your design uses its own drag logic,
+ *                                    pass hooks {start(fromEl), move(x, y, p), drop(toEl)} and they are called instead
+ *   k.swipe(dir, ms, onProgress, amount=1)  four-finger trackpad indicator moving 'up'|'down'|'left'|'right'; calls
+ *                                    onProgress(p) every frame with eased, finger-like progress 0→amount (springs are your job)
+ *   k.tap(onTap)                     four-finger tap ("go") indicator; onTap() fires at the press
+ *   k.hud(text)                      gesture hint chip ("← → workspaces · tap to go · ↓ close"); k.hud('') hides it
+ *   k.center(el)                     {x, y} centre of an element in stage coords
+ *   k.fast                           true while fast-forwarding to a chapter — skip long CSS transitions if you can
+ *
+ * Gallery control: window.postMessage({aeroDemo: 'play'|'pause'|'stop'|'restart'}) — the gallery uses this.
+ * The page autoplays and loops by default; any real user input (mouse down / key press not generated by the kit)
+ * pauses the demo and hands control to the user ("Interactive" state); the ▶ button resumes.
+ *
+ * STORYBOARD v2 + gesture model: see ../GESTURES.md (it supersedes the v1 list below).
+ * STORYBOARD v1 (same for every design so they compare 1:1; ~30 s; adapt wording to your design):
+ *   1. Desktop        — normal macOS desktop on workspace F (T3 Code window), overview closed.
+ *   2. Swipe up       — k.swipe('up') drives your entry transition 1:1, then settles open.
+ *   3. Tour           — cursor sweeps over the layout; captions explain where monitors, occupied and empty workspaces are.
+ *   4. Hover          — hover workspace 2 (iTerm2), show hover state.
+ *   5. Keyboard       — ArrowRight ×2, then type "W" to jump to the Notion workspace (selection visibly moves).
+ *   6. Move a window  — drag the iTerm2 window from workspace 2 onto empty workspace 4 (or your design's equivalent).
+ *   7. Switch         — click workspace 3 (Chrome): overview closes into the desktop of workspace 3.
+ *   8. Peek & cancel  — swipe up only ~30% then back down: the overview springs back closed (shows it is interruptible).
+ *   Use the `busy` dataset only if your design's reset() supports it; the default story uses `today`.
+ */
+(function () {
+  'use strict';
+  const css = `
+  .dk-layer{position:absolute;inset:0;pointer-events:none;z-index:2147483000;font:500 15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+  .dk-cursor{position:absolute;left:0;top:0;width:26px;height:26px;transform:translate(-3px,-2px);transition:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+  .dk-cursor svg{width:26px;height:26px;display:block}
+  .dk-cursor.press::after{content:"";position:absolute;left:-14px;top:-14px;width:30px;height:30px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.9);animation:dk-ping .45s ease-out forwards}
+  @keyframes dk-ping{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
+  .dk-fingers{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);display:flex;gap:16px;opacity:0;transition:opacity .2s}
+  .dk-fingers i{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 18px rgba(0,0,0,.35);
+    backdrop-filter:blur(4px)}
+  .dk-fingers i:nth-child(1),.dk-fingers i:nth-child(4){margin-top:14px}
+  .dk-trail{position:absolute;left:50%;width:4px;transform:translateX(-50%);border-radius:2px;background:linear-gradient(to top,rgba(255,255,255,0),rgba(255,255,255,.6));opacity:0}
+  .dk-pad{position:absolute;right:28px;bottom:86px;width:150px;height:96px;border-radius:12px;background:rgba(20,20,24,.55);
+    border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(10px);opacity:0;transition:opacity .2s}
+  .dk-pad b{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}
+  .dk-pad span{position:absolute;left:0;right:0;bottom:-22px;text-align:center;color:#fff;font-size:12px;text-shadow:0 1px 3px #000}
+  .dk-keys{position:absolute;left:50%;top:6%;transform:translateX(-50%);display:flex;gap:8px}
+  .dk-key{min-width:54px;padding:10px 14px;border-radius:12px;background:rgba(250,250,252,.95);color:#111;text-align:center;
+    font:600 22px/1 ui-monospace,SFMono-Regular,Menlo,monospace;box-shadow:0 4px 0 rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.35);
+    animation:dk-key 1.1s ease forwards}
+  @keyframes dk-key{0%{transform:translateY(-8px) scale(.9);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+  .dk-hud{position:absolute;left:50%;top:13%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);
+    border:1px solid rgba(255,255,255,.3);color:#fff;font-size:13px;letter-spacing:.02em;backdrop-filter:blur(10px);transition:opacity .2s;white-space:nowrap}
+  .dk-caption{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);max-width:70%;padding:10px 18px;border-radius:12px;
+    background:rgba(12,12,16,.78);color:#fff;text-align:center;font-size:20px;backdrop-filter:blur(12px);box-shadow:0 8px 30px rgba(0,0,0,.35);
+    transition:opacity .25s}
+  .dk-caption small{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-bottom:2px}
+  .dk-bar{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:12px;padding:0 16px;
+    background:linear-gradient(to top,rgba(0,0,0,.7),rgba(0,0,0,0));pointer-events:auto;color:#fff;opacity:.92}
+  .dk-bar button{all:unset;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;font-size:15px}
+  .dk-bar button:hover{background:rgba(255,255,255,.15)}
+  .dk-track{position:relative;flex:1;height:22px;display:flex;align-items:center;cursor:pointer}
+  .dk-rail{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
+  .dk-fill{position:absolute;left:0;height:4px;border-radius:2px;background:#fff}
+  .dk-ch{position:absolute;top:3px;width:2px;height:16px;background:rgba(255,255,255,.55)}
+  .dk-ch:hover::after{content:attr(data-t);position:absolute;bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    background:rgba(0,0,0,.8);padding:3px 7px;border-radius:6px;font-size:12px}
+  .dk-label{font-size:13px;opacity:.85;min-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dk-state{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.15)}
+  `;
+
+  const CURSOR = '<svg viewBox="0 0 26 26"><path d="M4 2 L4 21 L9 16.5 L12.5 24 L16 22.5 L12.6 15.2 L19 15.2 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function fingerEase(t) { return 1 - Math.pow(1 - t, 2.2); }
+
+  function create(opts) {
+    const stage = opts.stage;
+    if (!stage) throw new Error('DemoKit: stage element required');
+    if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
+    if (!document.getElementById('dk-style')) {
+      const s = document.createElement('style'); s.id = 'dk-style'; s.textContent = css; document.head.appendChild(s);
+    }
+    const layer = document.createElement('div'); layer.className = 'dk-layer';
+    layer.innerHTML = `
+      <div class="dk-trail"></div>
+      <div class="dk-fingers"><i></i><i></i><i></i><i></i></div>
+      <div class="dk-pad"><b></b><b></b><b></b><b></b><span>trackpad</span></div>
+      <div class="dk-keys"></div>
+      <div class="dk-hud" style="opacity:0"></div>
+      <div class="dk-caption" style="opacity:0"><small></small><span></span></div>
+      <div class="dk-cursor">${CURSOR}</div>
+      <div class="dk-bar">
+        <button class="dk-play" title="Play / pause (demo)">❚❚</button>
+        <button class="dk-restart" title="Restart">↺</button>
+        <div class="dk-track"><div class="dk-rail"></div><div class="dk-fill"></div></div>
+        <span class="dk-label"></span><span class="dk-state">Demo</span>
+      </div>`;
+    stage.appendChild(layer);
+    const $ = sel => layer.querySelector(sel);
+    const cursor = $('.dk-cursor'), fingers = $('.dk-fingers'), pad = $('.dk-pad'), trail = $('.dk-trail');
+    const keys = $('.dk-keys'), hudEl = $('.dk-hud'), caption = $('.dk-caption'), playBtn = $('.dk-play'), fill = $('.dk-fill');
+    const label = $('.dk-label'), stateEl = $('.dk-state'), track = $('.dk-track');
+    const steps = opts.steps || [];
+    const durations = steps.map(s => s.estimate || 3500);
+    const total = durations.reduce((a, b) => a + b, 0);
+    let starts = []; durations.reduce((acc, d) => { starts.push(acc); return acc + d; }, 0);
+    steps.forEach((s, i) => {
+      const m = document.createElement('div'); m.className = 'dk-ch'; m.dataset.t = `${i + 1}. ${s.title}`;
+      m.style.left = (starts[i] / total * 100) + '%';
+      m.addEventListener('click', e => { e.stopPropagation(); jump(i); });
+      track.appendChild(m);
+    });
+
+    let paused = false, stopped = false, generation = 0, fast = false, current = 0;
+    let pos = { x: 0, y: 0 }, synthetic = 0, pressed = false, lastHover = null, started = false, autoCancelled = false;
+
+    function stageScale() {
+      const r = stage.getBoundingClientRect();
+      return { sx: r.width / stage.offsetWidth || 1, sy: r.height / stage.offsetHeight || 1, r };
+    }
+    function toStage(el) {
+      const { sx, sy, r } = stageScale(); const b = el.getBoundingClientRect();
+      return { x: (b.left + b.width / 2 - r.left) / sx, y: (b.top + b.height / 2 - r.top) / sy };
+    }
+    function toClient(p) {
+      const { sx, sy, r } = stageScale(); return { x: r.left + p.x * sx, y: r.top + p.y * sy };
+    }
+    function point(t) { return t instanceof Element ? toStage(t) : t; }
+    function setCursor(p) { pos = p; cursor.style.transform = `translate(${p.x - 3}px,${p.y - 2}px)`; }
+
+    const guard = gen => { if (gen !== generation) throw { dkAbort: true }; };
+    async function wait(ms, gen = generation) {
+      if (fast) { guard(gen); return; }
+      let left = ms, last = performance.now();
+      while (left > 0) {
+        await new Promise(r => requestAnimationFrame(r));
+        guard(gen);
+        const now = performance.now();
+        if (!paused) left -= now - last;
+        last = now;
+      }
+    }
+    async function tween(ms, fn, gen = generation) {
+      if (fast) { fn(1); guard(gen); return; }
+      let t = 0, last = performance.now();
+      while (t < ms) {
+        await new Promise(r => requestAnimationFrame(r));
+        guard(gen);
+        const now = performance.now();
+        if (!paused) t += now - last;
+        last = now;
+        fn(Math.min(1, t / ms));
+      }
+    }
+    function dispatch(el, type, p, extra = {}) {
+      if (!el) return;
+      const c = toClient(p);
+      const init = Object.assign({ bubbles: true, cancelable: true, composed: true, clientX: c.x, clientY: c.y, view: window, button: 0,
+        buttons: /down/.test(type) || (/move/.test(type) && pressed) ? 1 : 0, pointerId: 1, pointerType: 'mouse', isPrimary: true }, extra);
+      synthetic++;
+      try {
+        const Ctor = type.startsWith('pointer') ? PointerEvent : MouseEvent;
+        el.dispatchEvent(new Ctor(type, init));
+      } finally { synthetic--; }
+    }
+    function elAt(p) {
+      const c = toClient(p);
+      layer.style.display = 'none';
+      const el = document.elementFromPoint(c.x, c.y);
+      layer.style.display = '';
+      return el;
+    }
+
+    const k = {
+      get fast() { return fast; },
+      wait: ms => wait(ms),
+      center: el => toStage(el),
+      caption(text, kicker) {
+        caption.style.opacity = text ? 1 : 0;
+        caption.querySelector('span').textContent = text || '';
+        caption.querySelector('small').textContent = kicker || `${current + 1} / ${steps.length} · ${steps[current]?.title || ''}`;
+      },
+      async moveTo(target, ms = 700) {
+        const from = { ...pos }, to = point(target);
+        await tween(ms, t => { const e = ease(t); setCursor({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }); });
+      },
+      async hover(target, ms) {
+        await k.moveTo(target, ms);
+        const el = target instanceof Element ? target : elAt(pos);
+        if (lastHover && lastHover !== el) ['pointerout', 'pointerleave', 'mouseout', 'mouseleave'].forEach(t => dispatch(lastHover, t, pos));
+        lastHover = el;
+        ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove'].forEach(t => dispatch(el, t, pos));
+        await wait(250);
+      },
+      async click(target, ms) {
+        await k.moveTo(target, ms);
+        const el = target instanceof Element ? target : elAt(pos);
+        cursor.classList.remove('press'); void cursor.offsetWidth; cursor.classList.add('press');
+        dispatch(el, 'pointerdown', pos); dispatch(el, 'mousedown', pos);
+        await wait(110);
+        pressed = false;
+        dispatch(el, 'pointerup', pos); dispatch(el, 'mouseup', pos); dispatch(el, 'click', pos);
+        await wait(250);
+      },
+      async key(key, o = {}) {
+        const label = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Enter: '↩', Escape: 'esc', ' ': 'space' }[key] || key;
+        if (!fast) {
+          const cap = document.createElement('div'); cap.className = 'dk-key'; cap.textContent = (o.shiftKey ? '⇧ ' : '') + label;
+          keys.appendChild(cap); setTimeout(() => cap.remove(), 1150);
+        }
+        const target = o.target || document.activeElement || document.body;
+        const init = { key, code: o.code || (key.length === 1 ? (/\d/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase()) : key),
+          shiftKey: !!o.shiftKey, bubbles: true, cancelable: true };
+        synthetic++;
+        try { target.dispatchEvent(new KeyboardEvent('keydown', init)); target.dispatchEvent(new KeyboardEvent('keyup', init)); }
+        finally { synthetic--; }
+        await wait(o.after ?? 450);
+      },
+      async type(text) { for (const ch of text) await k.key(ch); },
+      async drag(from, to, ms = 1100, hooks) {
+        await k.moveTo(from, 600);
+        const fromEl = from instanceof Element ? from : elAt(pos);
+        const start = { ...pos }, end = point(to);
+        cursor.classList.remove('press'); void cursor.offsetWidth; cursor.classList.add('press');
+        pressed = true;
+        if (hooks && hooks.start) hooks.start(fromEl); else { dispatch(fromEl, 'pointerdown', pos); dispatch(fromEl, 'mousedown', pos); }
+        await wait(160);
+        await tween(ms, t => {
+          const e = ease(t); setCursor({ x: start.x + (end.x - start.x) * e, y: start.y + (end.y - start.y) * e - Math.sin(e * Math.PI) * 30 });
+          if (hooks && hooks.move) hooks.move(pos.x, pos.y, e);
+          else { const el = elAt(pos) || fromEl; dispatch(el, 'pointermove', pos); dispatch(el, 'mousemove', pos); }
+        });
+        const toEl = to instanceof Element ? to : elAt(pos);
+        pressed = false;
+        if (hooks && hooks.drop) hooks.drop(toEl);
+        else { dispatch(toEl, 'pointerup', pos); dispatch(toEl, 'mouseup', pos); }
+        await wait(350);
+      },
+      async swipe(dir, ms = 900, onProgress = () => {}, amount = 1) {
+        // dir: 'up' | 'down' | 'left' | 'right'. onProgress(p) gets finger-like eased progress 0→amount every frame.
+        const dots = [...pad.querySelectorAll('b')];
+        const vertical = dir === 'up' || dir === 'down';
+        const sign = dir === 'up' || dir === 'left' ? -1 : 1;
+        pad.style.opacity = 1; fingers.style.opacity = 1; trail.style.opacity = .8;
+        const W = stage.offsetWidth, H = stage.offsetHeight;
+        const travel = vertical ? H * 0.22 : W * 0.16;
+        const baseY = H * 0.86, baseX = W * 0.5;
+        await tween(ms, t => {
+          const e = fingerEase(t) * amount, d = sign * e * travel;
+          fingers.style.transform = vertical ? `translateX(-50%) translateY(${d}px)` : `translateX(calc(-50% + ${d}px))`;
+          if (vertical) {
+            Object.assign(trail.style, { left: '50%', width: '4px', top: (sign < 0 ? baseY + d - 10 : baseY - 10) + 'px', height: Math.abs(d) + 'px',
+              background: `linear-gradient(to ${sign < 0 ? 'top' : 'bottom'},rgba(255,255,255,0),rgba(255,255,255,.6))` });
+          } else {
+            Object.assign(trail.style, { top: (baseY + 8) + 'px', height: '4px', left: (sign < 0 ? baseX + d : baseX) + 'px', width: Math.abs(d) + 'px',
+              background: `linear-gradient(to ${sign < 0 ? 'left' : 'right'},rgba(255,255,255,0),rgba(255,255,255,.6))` });
+          }
+          dots.forEach((dot, i) => {
+            const x0 = 30 + i * 28, y0 = 44 + (i % 3 ? -4 : 4);
+            dot.style.left = (vertical ? x0 : x0 + sign * e * 34 - 0) + 'px';
+            dot.style.top = (vertical ? y0 + sign * e * 26 : y0) + 'px';
+          });
+          onProgress(e);
+        });
+        await wait(120);
+        pad.style.opacity = 0; fingers.style.opacity = 0; trail.style.opacity = 0;
+        fingers.style.transform = 'translateX(-50%)';
+        trail.style.transform = '';
+      },
+      async tap(onTap = () => {}) {
+        // Four-finger tap ("go"): fingers press and lift in place with a ripple.
+        const dots = [...pad.querySelectorAll('b')];
+        dots.forEach((dot, i) => { dot.style.left = (30 + i * 28) + 'px'; dot.style.top = (44 + (i % 3 ? -4 : 4)) + 'px'; });
+        pad.style.opacity = 1; fingers.style.opacity = 1;
+        fingers.style.transform = 'translateX(-50%) scale(1)';
+        await tween(140, t => { fingers.style.transform = `translateX(-50%) scale(${1 - .18 * t})`; });
+        if (!fast) {
+          const ring = document.createElement('div');
+          Object.assign(ring.style, { position: 'absolute', left: '50%', bottom: '14%', width: '160px', height: '60px', marginLeft: '-80px',
+            borderRadius: '40px', border: '2px solid rgba(255,255,255,.85)', animation: 'dk-ping .5s ease-out forwards' });
+          layer.appendChild(ring); setTimeout(() => ring.remove(), 520);
+        }
+        onTap();
+        await tween(160, t => { fingers.style.transform = `translateX(-50%) scale(${.82 + .18 * t})`; });
+        await wait(160);
+        pad.style.opacity = 0; fingers.style.opacity = 0; fingers.style.transform = 'translateX(-50%)';
+      },
+      hud(text) {
+        // Gesture hint chip: what the next release/tap will do (e.g. "← → workspaces · tap to go · ↓ close"). '' hides.
+        hudEl.style.opacity = text ? 1 : 0; if (text) hudEl.textContent = text;
+      },
+    };
+
+    function setState(s) {
+      stateEl.textContent = s; playBtn.textContent = s === 'Demo' ? '❚❚' : '▶';
+    }
+    let stepElapsed = 0, lastTick = performance.now();
+    function progressLoop() {
+      const now = performance.now();
+      if (!stopped && !paused) stepElapsed += now - lastTick;
+      lastTick = now;
+      if (!stopped && !paused) {
+        const el = Math.min(durations[current] || 0, stepElapsed);
+        fill.style.width = (((starts[current] || 0) + el) / total * 100) + '%';
+      }
+      requestAnimationFrame(progressLoop);
+    }
+    requestAnimationFrame(progressLoop);
+
+    function clearOverlays() {
+      // An aborted swipe/keypress (pause → jump, takeover, restart) must not leave indicators on screen.
+      pad.style.opacity = 0; fingers.style.opacity = 0; trail.style.opacity = 0;
+      fingers.style.transform = 'translateX(-50%)';
+      keys.textContent = '';
+      hudEl.style.opacity = 0;
+      cursor.classList.remove('press');
+    }
+    async function runFrom(index) {
+      const gen = ++generation;
+      started = true;
+      stopped = false; paused = false; setState('Demo');
+      clearOverlays(); cursor.style.opacity = 1; lastHover = null;
+      try {
+        fast = true;
+        try { await opts.reset?.(); } catch (e) { console.error(e); }
+        setCursor({ x: stage.offsetWidth * 0.62, y: stage.offsetHeight * 0.55 });
+        for (let i = 0; i < index; i++) { current = i; await steps[i].run(k); guard(gen); }
+        fast = false;
+        for (let i = index; i < steps.length; i++) {
+          current = i; stepElapsed = 0;
+          label.textContent = `${i + 1}. ${steps[i].title}`;
+          k.caption(steps[i].caption || '');
+          await steps[i].run(k);
+          guard(gen);
+          await wait(500);
+        }
+        k.caption('');
+        await wait(1200);
+        if (opts.loop !== false) runFrom(0);
+      } catch (e) {
+        if (gen === generation) fast = false;
+        if (!(e && e.dkAbort)) { console.error('DemoKit step failed', e); setState('Error'); }
+      }
+    }
+    function jump(i) { runFrom(i); }
+    function stop() { generation++; stopped = true; fast = false; setState('Interactive'); caption.style.opacity = 0; cursor.style.opacity = 0; clearOverlays(); }
+    function play() { cursor.style.opacity = 1; if (stopped || !started) runFrom(0); else { paused = false; setState('Demo'); } }
+    function pause() {
+      // A pause that arrives before autoplay starts (e.g. gallery hides this frame) must win over the delayed start.
+      if (!started) { autoCancelled = true; paused = true; setState('Paused'); return; }
+      if (!stopped) { paused = true; setState('Paused'); }
+    }
+
+    playBtn.addEventListener('click', e => { e.stopPropagation(); if (stopped || paused) play(); else pause(); });
+    $('.dk-restart').addEventListener('click', e => { e.stopPropagation(); cursor.style.opacity = 1; runFrom(0); });
+    track.addEventListener('click', e => {
+      const r = track.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * total;
+      let i = 0; while (i + 1 < starts.length && starts[i + 1] <= t) i++; cursor.style.opacity = 1; jump(i);
+    });
+    const userInput = e => {
+      if (synthetic || layer.contains(e.target) || e.target.closest?.('.dk-bar')) return;
+      if (!e.isTrusted) return;
+      if (!stopped) stop();
+    };
+    ['pointerdown', 'keydown', 'wheel'].forEach(t => window.addEventListener(t, userInput, true));
+    window.addEventListener('message', e => {
+      const a = e.data && e.data.aeroDemo;
+      if (a === 'play') play(); else if (a === 'pause') pause(); else if (a === 'stop') stop(); else if (a === 'restart') { cursor.style.opacity = 1; runFrom(0); }
+    });
+
+    if (opts.autoplay !== false) setTimeout(() => { if (!autoCancelled && !started) runFrom(0); }, 400); else stop();
+    return { play, pause, stop, restart: () => runFrom(0), k };
+  }
+
+  window.DemoKit = { create };
+})();
+</script>
+<script>
+/* ================= CANVAS EDITORIAL SPACES APP (v2 GESTURES) ================= */
+(function () {
+  'use strict';
+
+  const RAW_DATA = {
+    monitors: [
+      { id: 1, name: "External Display", kind: "external 24in 4K, main", points: [1920, 1080] },
+      { id: 2, name: "Built-in Retina Display", kind: "MacBook Pro 14in, notch", points: [1512, 982] }
+    ],
+    workspaces: {
+      monitor1: ["1","2","3","4","5","A","B","E","G","I","M","N","O","P","Q","R","S","T","U","W","X","Y","Z"],
+      monitor2: ["6","7","8","9","C","D","F","V"],
+      focused: "F",
+      visible: { monitor1: "3", monitor2: "F" }
+    },
+    today: [
+      { ws: "1", app: "Zen", bundle: "app.zen-browser.zen", title: "Account settings — Zen" },
+      { ws: "2", app: "iTerm2", bundle: "com.googlecode.iterm2", title: "MAC · ~" },
+      { ws: "3", app: "Google Chrome", bundle: "com.google.Chrome", title: "Research notes — Google Chrome" },
+      { ws: "D", app: "Claude", bundle: "com.anthropic.claudefordesktop", title: "Claude" },
+      { ws: "F", app: "T3 Code (Nightly)", bundle: "t3code", title: "AeroSpace Workspace Overview Tool" },
+      { ws: "W", app: "Notion", bundle: "notion.id", title: "Budget" }
+    ],
+    busy: [
+      { ws: "1", app: "Zen", title: "GitHub — pull requests" },
+      { ws: "1", app: "Zen", title: "Docs — SwiftUI" },
+      { ws: "2", app: "iTerm2", title: "zsh — ~/code/api" },
+      { ws: "2", app: "iTerm2", title: "htop" },
+      { ws: "2", app: "Cursor", title: "server.ts — api" },
+      { ws: "3", app: "Google Chrome", title: "Research notes" },
+      { ws: "4", app: "Figma", title: "Overview — explorations" },
+      { ws: "5", app: "Spotify", title: "Deep Focus" },
+      { ws: "D", app: "Claude", title: "Claude" },
+      { ws: "F", app: "T3 Code (Nightly)", title: "AeroSpace Workspace Overview Tool" },
+      { ws: "F", app: "iTerm2", title: "swift build" },
+      { ws: "6", app: "Slack", title: "#general" },
+      { ws: "7", app: "Mail", title: "Inbox" },
+      { ws: "W", app: "Notion", title: "Budget" },
+      { ws: "W", app: "Notion", title: "Reading list" },
+      { ws: "M", app: "Messages", title: "Messages" }
+    ]
+  };
+
+  // User's on-window-detected float rules from GESTURES.md
+  const FLOATING_APPS = new Set([
+    'Finder', 'iTerm2', 'Spotify', 'Postman', 'Zed',
+    'Microsoft Excel', 'Numbers', 'Microsoft Word', 'Chrome DevTools'
+  ]);
+
+  const APP_STYLE = {
+    "Zen": { accent: "#ff6b4a", short: "Zen", icon: "Z", kind: "browser", bundle: "app.zen-browser.zen" },
+    "Google Chrome": { accent: "#4d9bff", short: "Chrome", icon: "C", kind: "browser", bundle: "com.google.Chrome" },
+    "iTerm2": { accent: "#2ee59d", short: "iTerm2", icon: ">_", kind: "terminal", bundle: "com.googlecode.iterm2" },
+    "T3 Code (Nightly)": { accent: "#b388ff", short: "T3 Code", icon: "T3", kind: "editor", bundle: "t3code" },
+    "Cursor": { accent: "#38bdf8", short: "Cursor", icon: "Cu", kind: "editor", bundle: "com.todesktop.cursor" },
+    "Claude": { accent: "#e88d5a", short: "Claude", icon: "✦", kind: "chat", bundle: "com.anthropic.claudefordesktop" },
+    "Notion": { accent: "#f0e6d2", short: "Notion", icon: "N", kind: "notion", bundle: "notion.id" },
+    "Figma": { accent: "#f472b6", short: "Figma", icon: "Fg", kind: "editor", bundle: "com.figma.Desktop" },
+    "Spotify": { accent: "#1db954", short: "Spotify", icon: "♫", kind: "browser", bundle: "com.spotify.client" },
+    "Slack": { accent: "#e0569c", short: "Slack", icon: "#", kind: "chat", bundle: "com.tinyspeck.slackmacgap" },
+    "Mail": { accent: "#60a5fa", short: "Mail", icon: "✉", kind: "notion", bundle: "com.apple.mail" },
+    "Messages": { accent: "#34d399", short: "Messages", icon: "💬", kind: "chat", bundle: "com.apple.MobileSMS" }
+  };
+
+  const stage = document.getElementById('stage');
+  const desktopLayer = document.getElementById('desktopLayer');
+  const desktopArea = document.getElementById('desktopArea');
+  const menubarApp = document.getElementById('menubarApp');
+  const menubarWsText = document.getElementById('menubarWsText');
+  const menubarDot = document.getElementById('menubarDot');
+  const overviewBackdrop = document.getElementById('overviewBackdrop');
+  const overviewLayer = document.getElementById('overviewLayer');
+  const editorialBody = document.getElementById('editorialBody');
+  const masthead = document.getElementById('masthead');
+  const mastheadLevelPill = document.getElementById('mastheadLevelPill');
+  const editionCounts = document.getElementById('editionCounts');
+  const m1Kicker = document.getElementById('m1Kicker');
+  const m2Kicker = document.getElementById('m2Kicker');
+  const m1Spread = document.getElementById('m1Spread');
+  const m2Spread = document.getElementById('m2Spread');
+  const mbpMiniCards = document.getElementById('mbpMiniCards');
+  const emptyTicker = document.getElementById('emptyTicker');
+  const tickerM1 = document.getElementById('tickerM1');
+  const tickerM2 = document.getElementById('tickerM2');
+  const datasetToggle = document.getElementById('datasetToggle');
+  const l1Spotlight = document.getElementById('l1Spotlight');
+
+  const l2Layer = document.getElementById('l2Layer');
+  const l2BgGlyph = document.getElementById('l2BgGlyph');
+  const l2Kicker = document.getElementById('l2Kicker');
+  const l2HeadlineMain = document.getElementById('l2HeadlineMain');
+  const l2HeadlineSub = document.getElementById('l2HeadlineSub');
+  const l2LayoutPill = document.getElementById('l2LayoutPill');
+  const l2TransferBanner = document.getElementById('l2TransferBanner');
+  const l2Stage = document.getElementById('l2Stage');
+  const l2InspIcon = document.getElementById('l2InspIcon');
+  const l2InspApp = document.getElementById('l2InspApp');
+  const l2InspSub = document.getElementById('l2InspSub');
+  const l2ActionsGrid = document.getElementById('l2ActionsGrid');
+  const l2Spotlight = document.getElementById('l2Spotlight');
+  const interactiveHud = document.getElementById('interactiveHud');
+
+  function scaleStage() {
+    const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+  window.addEventListener('resize', () => {
+    scaleStage();
+    updateL1Spotlight();
+    updateL2Spotlight();
+  });
+  scaleStage();
+
+  let state = {};
+  let demoApi = null;
+  let dragState = null;
+
+  function makeInitialState(mode = 'today') {
+    const src = RAW_DATA[mode];
+    let nextId = 1;
+    const windows = src.map(w => {
+      const info = appInfo(w.app);
+      return {
+        ...w,
+        id: 'w' + (nextId++),
+        bundle: w.bundle || info.bundle,
+        floating: FLOATING_APPS.has(w.app),
+        fullscreen: false,
+        sizeDelta: 0,
+        joined: false
+      };
+    });
+    return {
+      mode,
+      windows,
+      focusedWs: RAW_DATA.workspaces.focused,
+      prevFocusedWs: RAW_DATA.workspaces.visible.monitor1,
+      visible: { ...RAW_DATA.workspaces.visible },
+      selectedWs: '1',
+      l1Scrub: 0,
+      hoveredWs: null,
+      zoomProgress: 0, // 0 = Closed, 1 = L1, 2 = L2
+      level: 0,
+      wsLayout: {}, // ws -> 'tiles' | 'accordion'
+      l2SelectedWinId: null,
+      l2Scrub: 0,
+      appCycleApp: null,
+      closeConfirmId: null,
+      transferMsg: '',
+      lastCrossedL1: -1,
+      lastCrossedL2: -1
+    };
+  }
+
+  function monitorOf(ws) {
+    return RAW_DATA.workspaces.monitor1.includes(ws) ? 1 : 2;
+  }
+
+  function windowsIn(ws) {
+    return state.windows.filter(w => w.ws === ws);
+  }
+
+  function appInfo(appName) {
+    return APP_STYLE[appName] || { accent: "#f4f1ea", short: appName, icon: appName.slice(0, 2), kind: "notion", bundle: "com.apple.app" };
+  }
+
+  function dominantAccent(wins) {
+    if (!wins.length) return "#9ca3af";
+    return appInfo(wins[0].app).accent;
+  }
+
+  function whatsHereLine(wins) {
+    if (!wins.length) return "Empty workspace";
+    const names = [];
+    wins.forEach(w => {
+      const s = appInfo(w.app).short;
+      if (!names.includes(s)) names.push(s);
+    });
+    const label = names.slice(0, 2).join(' · ') + (names.length > 2 ? ' +' + (names.length - 2) : '');
+    return `${label} · ${wins.length} ${wins.length === 1 ? 'window' : 'windows'}`;
+  }
+
+  function orderedOccupied() {
+    const m1 = RAW_DATA.workspaces.monitor1.filter(ws => windowsIn(ws).length > 0);
+    const m2 = RAW_DATA.workspaces.monitor2.filter(ws => windowsIn(ws).length > 0);
+    return { m1, m2, all: [...m1, ...m2] };
+  }
+
+  function layoutModeFor(ws) {
+    return state.wsLayout[ws] || 'tiles';
+  }
+
+  function currentL2Windows() {
+    if (state.appCycleApp) {
+      return state.windows.filter(w => w.app === state.appCycleApp);
+    }
+    const wins = windowsIn(state.selectedWs);
+    // Floating windows drawn first (above tiled), preserving AeroSpace tree order within each
+    const floating = wins.filter(w => w.floating);
+    const tiled = wins.filter(w => !w.floating);
+    return [...floating, ...tiled];
+  }
+
+  function selectedL2Window() {
+    const wins = currentL2Windows();
+    if (!wins.length) return null;
+    return wins.find(w => w.id === state.l2SelectedWinId) || wins[0];
+  }
+
+  function isDemoPlaying() {
+    return stage.querySelector('.dk-state')?.textContent === 'Demo';
+  }
+
+  function syncInteractiveHud() {
+    const z = state.zoomProgress;
+    if (isDemoPlaying() || z < 0.55) {
+      interactiveHud.style.opacity = '0';
+      return;
+    }
+    interactiveHud.style.opacity = '1';
+    if (z < 1.5) {
+      interactiveHud.textContent = '← → workspaces · ↑ / click "L2 Detail" to dig in · ↩ / click go · Esc close';
+    } else if (state.appCycleApp) {
+      interactiveHud.textContent = `App cycle: ${state.appCycleApp} · ← → switch · A exit · ⇧WS send · ↩ go · Esc back`;
+    } else {
+      interactiveHud.textContent = '← → windows · / layout · F float · ⇧F full · ⇧4 send · A app cycle · ↩ go · ↓ back';
+    }
+  }
+
+  function buildMiniUiHtml(appName, title, accent) {
+    const info = appInfo(appName);
+    if (info.kind === 'browser') {
+      return `
+        <div class="ui-browser-bar"><span></span></div>
+        <div class="ui-hero-block" style="--ws-accent:${accent}"></div>
+        <div class="ui-cols">
+          <div class="ui-box"><div class="ui-line accent" style="--ws-accent:${accent}"></div><div class="ui-line"></div><div class="ui-line short"></div></div>
+          <div class="ui-box"><div class="ui-line"></div><div class="ui-line short"></div><div class="ui-line"></div></div>
+        </div>`;
+    }
+    if (info.kind === 'terminal') {
+      return `
+        <div class="ui-term">
+          <div class="ui-term-row"><div class="ui-term-prompt"></div><div class="ui-term-cmd" style="width:58%"></div></div>
+          <div class="ui-line" style="width:76%;opacity:.5"></div>
+          <div class="ui-line" style="width:48%;opacity:.38"></div>
+          <div class="ui-term-row" style="margin-top:auto"><div class="ui-term-prompt"></div><div class="ui-term-cmd" style="width:32%;background:#2ee59d"></div></div>
+        </div>`;
+    }
+    if (info.kind === 'editor') {
+      return `
+        <div class="ui-editor">
+          <div class="ui-sidebar">
+            <div class="ui-line"></div><div class="ui-line short"></div><div class="ui-line"></div><div class="ui-line accent" style="--ws-accent:${accent}"></div>
+          </div>
+          <div class="ui-code">
+            <div class="ui-line accent" style="width:52%;--ws-accent:${accent}"></div>
+            <div class="ui-line" style="width:82%"></div>
+            <div class="ui-line" style="width:66%"></div>
+            <div class="ui-line accent" style="width:40%;--ws-accent:${accent}"></div>
+            <div class="ui-line" style="width:74%"></div>
+          </div>
+        </div>`;
+    }
+    if (info.kind === 'chat') {
+      return `
+        <div class="ui-chat">
+          <div class="ui-bubble me" style="--ws-accent:${accent}"><div class="ui-line" style="width:80%"></div></div>
+          <div class="ui-bubble"><div class="ui-line accent" style="width:45%;--ws-accent:${accent}"></div><div class="ui-line"></div><div class="ui-line short"></div></div>
+        </div>`;
+    }
+    return `
+      <div class="ui-notion">
+        <div class="ui-notion-cover"></div>
+        <div class="ui-notion-row"><div class="ui-line" style="width:48%"></div><div class="ui-line accent" style="width:18%;--ws-accent:${accent}"></div></div>
+        <div class="ui-notion-row"><div class="ui-line" style="width:62%"></div><div class="ui-line" style="width:16%"></div></div>
+      </div>`;
+  }
+
+  function buildL2BodyHtml(w, accent) {
+    const info = appInfo(w.app);
+    if (info.kind === 'terminal') {
+      const isHtop = /htop/i.test(w.title);
+      if (isHtop) {
+        return `
+          <div class="ui-term" style="padding:14px;gap:10px;font-size:11px;line-height:1.45;color:rgba(244,241,234,0.8)">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+              <div>
+                <div style="color:#2ee59d;margin-bottom:4px">CPU  [|||||||||||||     42.6%]</div>
+                <div style="color:#38bdf8">MEM  [||||||||||||||||| 19.4G/36G]</div>
+              </div>
+              <div>
+                <div style="color:rgba(244,241,234,0.55);margin-bottom:4px">Tasks: 418, 12 thr; 2 running</div>
+                <div style="color:rgba(244,241,234,0.55)">Load: 2.84 2.61 2.40</div>
+              </div>
+            </div>
+            <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:10px;display:flex;flex-direction:column;gap:7px">
+              <div style="color:#2ee59d;opacity:.85">PID   USER     CPU%  MEM%  COMMAND</div>
+              <div>4192  user  18.4  3.2   aerospace-overview --live</div>
+              <div>4018  user   9.1  4.8   Cursor Helper (Renderer)</div>
+              <div>3881  user   4.6  1.9   swift-frontend Overview.swift</div>
+              <div style="opacity:.6">3710  user   2.1  1.4   zsh -l</div>
+              <div style="opacity:.45">3502  user   0.9  0.8   htop</div>
+            </div>
+            <div style="margin-top:auto;display:flex;gap:10px;color:rgba(255,255,255,0.45)">
+              <span>F1 Help</span><span>F3 Search</span><span>F5 Tree</span><span>F9 Kill</span>
+            </div>
+          </div>`;
+      }
+      return `
+        <div class="ui-term" style="padding:14px;gap:10px;font-size:11.5px;line-height:1.5;color:rgba(244,241,234,0.84)">
+          <div><span style="color:#2ee59d;font-weight:700">~/code/api</span> <span style="color:#38bdf8">git:(main)</span> $ npm run dev</div>
+          <div style="color:rgba(244,241,234,0.55)">▸ Listening on http://127.0.0.1:4120 (hot-reload)</div>
+          <div style="color:rgba(244,241,234,0.55)">▸ Connected PostgreSQL pool (8 connections)</div>
+          <div style="margin-top:6px"><span style="color:#2ee59d;font-weight:700">~/code/api</span> <span style="color:#38bdf8">git:(main)</span> $ aerospace list-windows --workspace 2</div>
+          <div style="padding:8px 10px;border-radius:6px;background:rgba(46,229,157,0.08);border:1px solid rgba(46,229,157,0.2);color:#d7ffef">
+            1042 | iTerm2 | zsh — ~/code/api<br/>
+            1048 | iTerm2 | htop<br/>
+            1091 | Cursor | server.ts — api
+          </div>
+          <div style="margin-top:auto;display:flex;align-items:center;gap:6px">
+            <span style="color:#2ee59d;font-weight:700">~/code/api</span>
+            <span style="width:8px;height:14px;background:#2ee59d;display:inline-block;border-radius:1px"></span>
+          </div>
+        </div>`;
+    }
+    if (info.kind === 'editor') {
+      return `
+        <div class="ui-editor" style="grid-template-columns:120px 1fr;gap:10px">
+          <div class="ui-sidebar" style="padding:10px;gap:7px;font-family:var(--mono);font-size:10px;color:rgba(255,255,255,0.6)">
+            <div style="color:rgba(255,255,255,0.4);letter-spacing:.08em">SRC / API</div>
+            <div style="color:${accent}">▸ server.ts</div>
+            <div>  routes.ts</div>
+            <div>  auth.ts</div>
+            <div>  schema.ts</div>
+            <div style="margin-top:auto;color:#2ee59d">● 0 errors</div>
+          </div>
+          <div class="ui-code" style="padding:12px 14px;gap:8px;font-family:var(--mono);font-size:11px;color:rgba(244,241,234,0.78)">
+            <div><span style="color:#a78bfa">import</span> { Hono } <span style="color:#a78bfa">from</span> <span style="color:#2ee59d">'hono'</span>;</div>
+            <div><span style="color:#a78bfa">export const</span> app = <span style="color:${accent}">new Hono()</span>;</div>
+            <div class="ui-line" style="width:76%;height:6px;margin-top:4px"></div>
+            <div class="ui-line accent" style="width:58%;height:6px;--ws-accent:${accent}"></div>
+            <div class="ui-line" style="width:84%;height:6px"></div>
+            <div class="ui-line" style="width:62%;height:6px"></div>
+            <div class="ui-line accent" style="width:46%;height:6px;--ws-accent:${accent}"></div>
+            <div class="ui-line" style="width:72%;height:6px"></div>
+            <div style="margin-top:auto;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);font-size:10px;color:rgba(255,255,255,0.45)">
+              TypeScript 5.7 · Ln 48, Col 19
+            </div>
+          </div>
+        </div>`;
+    }
+    return buildMiniUiHtml(w.app, w.title, accent);
+  }
+
+  function buildDesktopBodyHtml(appName, title, accent) {
+    const info = appInfo(appName);
+    if (info.kind === 'editor') {
+      return `
+        <div style="flex:1;display:grid;grid-template-columns:250px 1fr 340px;gap:18px;min-height:0">
+          <div style="border-radius:12px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);padding:16px;display:flex;flex-direction:column;gap:12px">
+            <div style="font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,0.45)">EXPLORER · AEROSPACE</div>
+            <div class="ui-line" style="height:8px;width:62%"></div>
+            <div class="ui-line accent" style="height:8px;width:78%;--ws-accent:${accent}"></div>
+            <div class="ui-line" style="height:8px;width:54%"></div>
+            <div class="ui-line" style="height:8px;width:70%"></div>
+            <div class="ui-line" style="height:8px;width:48%"></div>
+            <div style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);font-family:var(--mono);font-size:11px;color:${accent}">● main · swift-6.0</div>
+          </div>
+          <div style="border-radius:12px;background:#0f1018;border:1px solid rgba(255,255,255,0.08);padding:20px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;gap:10px;border-bottom:1px solid rgba(255,255,255,0.07);padding-bottom:12px">
+              <span style="padding:4px 12px;border-radius:6px;background:rgba(179,136,255,0.16);color:${accent};font-family:var(--mono);font-size:12px">OverviewController.swift</span>
+              <span style="padding:4px 12px;border-radius:6px;color:rgba(255,255,255,0.45);font-family:var(--mono);font-size:12px">GestureAxis.swift</span>
+            </div>
+            <div class="ui-line accent" style="height:9px;width:44%;--ws-accent:${accent}"></div>
+            <div class="ui-line" style="height:9px;width:78%"></div>
+            <div class="ui-line" style="height:9px;width:64%"></div>
+            <div class="ui-line" style="height:9px;width:85%"></div>
+            <div class="ui-line accent" style="height:9px;width:52%;--ws-accent:${accent}"></div>
+            <div class="ui-line" style="height:9px;width:71%"></div>
+            <div class="ui-line" style="height:9px;width:58%"></div>
+            <div class="ui-line" style="height:9px;width:80%"></div>
+            <div class="ui-line" style="height:9px;width:42%"></div>
+            <div style="margin-top:auto;height:96px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);padding:12px;display:flex;flex-direction:column;gap:8px">
+              <div style="font-family:var(--mono);font-size:11px;color:#2ee59d">✓ Build succeeded (0.84s) — ScreenCaptureKit active</div>
+              <div class="ui-line" style="height:7px;width:66%"></div>
+              <div class="ui-line" style="height:7px;width:48%"></div>
+            </div>
+          </div>
+          <div style="border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);padding:18px;display:flex;flex-direction:column;gap:14px">
+            <div style="font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,0.5)">THREAD · AGENT</div>
+            <div style="padding:12px;border-radius:10px;background:rgba(179,136,255,0.12);border:1px solid rgba(179,136,255,0.28);display:flex;flex-direction:column;gap:8px">
+              <div class="ui-line" style="height:8px;width:88%"></div>
+              <div class="ui-line" style="height:8px;width:64%"></div>
+            </div>
+            <div style="padding:12px;border-radius:10px;background:rgba(255,255,255,0.04);display:flex;flex-direction:column;gap:8px;flex:1">
+              <div class="ui-line accent" style="height:8px;width:46%;--ws-accent:${accent}"></div>
+              <div class="ui-line" style="height:8px;width:92%"></div>
+              <div class="ui-line" style="height:8px;width:78%"></div>
+              <div class="ui-line" style="height:8px;width:84%"></div>
+            </div>
+          </div>
+        </div>`;
+    }
+    if (info.kind === 'browser') {
+      return `
+        <div style="flex:1;display:flex;flex-direction:column;gap:18px;min-height:0">
+          <div style="height:36px;border-radius:10px;background:rgba(255,255,255,0.06);display:flex;align-items:center;padding:0 16px;gap:12px">
+            <span style="width:10px;height:10px;border-radius:50%;background:${accent}"></span>
+            <span style="font-family:var(--mono);font-size:12px;color:rgba(255,255,255,0.65)">https://prep.cat2026.study/mock-analysis</span>
+          </div>
+          <div style="height:160px;border-radius:14px;background:linear-gradient(125deg,color-mix(in srgb, ${accent} 32%, #181a24),rgba(255,255,255,0.04));border:1px solid rgba(255,255,255,0.08);padding:24px;display:flex;flex-direction:column;justify-content:flex-end;gap:10px">
+            <div style="font-family:var(--mono);font-size:12px;color:${accent}">QUANT &amp; DILR · SECTIONAL TRACKER</div>
+            <div style="font-size:28px;font-weight:700">${title}</div>
+          </div>
+          <div style="flex:1;display:grid;grid-template-columns:1.5fr 1fr;gap:18px">
+            <div style="border-radius:12px;background:rgba(255,255,255,0.04);padding:20px;display:flex;flex-direction:column;gap:12px">
+              <div class="ui-line accent" style="height:10px;width:40%;--ws-accent:${accent}"></div>
+              <div class="ui-line" style="height:10px;width:88%"></div>
+              <div class="ui-line" style="height:10px;width:76%"></div>
+              <div class="ui-line" style="height:10px;width:68%"></div>
+            </div>
+            <div style="border-radius:12px;background:rgba(255,255,255,0.04);padding:20px;display:flex;flex-direction:column;gap:12px">
+              <div class="ui-line" style="height:10px;width:55%"></div>
+              <div class="ui-line" style="height:10px;width:82%"></div>
+              <div class="ui-line" style="height:10px;width:48%"></div>
+            </div>
+          </div>
+        </div>`;
+    }
+    return buildMiniUiHtml(appName, title, accent);
+  }
+
+  function renderDesktop() {
+    const ws = state.focusedWs;
+    const wins = windowsIn(ws);
+    const mon = monitorOf(ws);
+    const primary = wins[0];
+    const accent = primary ? appInfo(primary.app).accent : '#b388ff';
+
+    menubarApp.textContent = primary ? primary.app : 'Finder';
+    menubarWsText.textContent = `WS ${ws} · ${mon === 1 ? 'MAIN 24"' : 'BUILT-IN 14"'}`;
+    menubarDot.style.background = accent;
+
+    desktopArea.innerHTML = '';
+    if (!wins.length) {
+      desktopArea.style.gridTemplateColumns = '1fr';
+      desktopArea.innerHTML = `
+        <div class="desktop-empty-state">
+          <div class="big-ghost">${ws}</div>
+          <p>Workspace ${ws} is empty — swipe up or click AeroOverview to move windows here.</p>
+        </div>`;
+      return;
+    }
+
+    desktopArea.style.gridTemplateColumns = wins.length > 1 ? `repeat(${Math.min(wins.length, 2)}, 1fr)` : '1fr';
+    wins.forEach(w => {
+      const info = appInfo(w.app);
+      const winEl = document.createElement('div');
+      winEl.className = 'desktop-win';
+      winEl.innerHTML = `
+        <div class="desktop-win-bar">
+          <div class="traffic-lights"><i></i><i></i><i></i></div>
+          <span style="font-weight:600;color:#fff">${w.app}</span>
+          <span style="opacity:.55">— ${w.title}</span>
+        </div>
+        <div class="desktop-win-body" style="padding:28px;gap:22px;flex-direction:column;--ws-accent:${info.accent}">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:16px;">
+            <div>
+              <div style="font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:${info.accent};margin-bottom:6px">WORKSPACE ${ws} · ACTIVE</div>
+              <div style="font-family:var(--serif);font-size:38px;font-weight:800;letter-spacing:-0.02em">${w.title}</div>
+            </div>
+            <div style="font-family:var(--mono);font-size:12px;padding:6px 12px;border-radius:8px;background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.72)">${w.app}</div>
+          </div>
+          ${buildDesktopBodyHtml(w.app, w.title, info.accent)}
+        </div>`;
+      desktopArea.appendChild(winEl);
+    });
+  }
+
+  function createWorkspaceTile(ws, wins, mon) {
+    const accent = dominantAccent(wins);
+    const tile = document.createElement('div');
+    tile.className = 'ws-tile';
+    tile.dataset.ws = ws;
+    tile.dataset.mon = mon;
+    tile.style.setProperty('--ws-accent', accent);
+    const isSel = state.selectedWs === ws;
+    if (isSel) tile.classList.add('is-selected');
+    if (state.hoveredWs === ws) tile.classList.add('is-hovered');
+    tile.style.setProperty('--prox', isSel ? '1' : '0');
+
+    const isFocused = state.focusedWs === ws;
+    const isVisible = state.visible.monitor1 === ws || state.visible.monitor2 === ws;
+    const badge = isFocused
+      ? '<span class="ws-tag is-live">FOCUSED</span>'
+      : isVisible
+        ? '<span class="ws-tag is-live" style="opacity:.82">VISIBLE</span>'
+        : `<span class="ws-tag">M${mon}</span>`;
+    const selTag = isSel ? '<span class="ws-tag is-sel">SELECTED</span>' : '';
+
+    const visibleWins = wins.slice(0, 3);
+    const cardsHtml = visibleWins.map((w, idx) => {
+      const cAccent = appInfo(w.app).accent;
+      return `
+        <div class="win-card" data-win-id="${w.id}" data-ws="${ws}" data-idx="${idx}" style="--ws-accent:${cAccent}">
+          <div class="win-card-chrome">
+            <div class="win-card-dots"><i></i><i></i><i></i></div>
+            <div class="win-card-title">${w.title}</div>
+          </div>
+          <div class="win-card-body" style="--ws-accent:${cAccent}">
+            ${buildMiniUiHtml(w.app, w.title, cAccent)}
+          </div>
+        </div>`;
+    }).join('');
+
+    tile.innerHTML = `
+      <div class="ws-header">
+        <div class="ws-meta-left">${badge}${selTag}</div>
+        <button class="ws-l2-btn" title="Dig into workspace detail (4F ↑)">L2 Detail ↑</button>
+      </div>
+      <div class="ws-glyph">${ws}</div>
+      <div class="ws-cards-stage">
+        <div class="ws-card-deck" data-count="${visibleWins.length}">
+          ${cardsHtml}
+        </div>
+      </div>
+      <div class="ws-footer">
+        <span class="ws-whats-here">${whatsHereLine(wins)}</span>
+        <span class="ws-count">WS ${ws}</span>
+      </div>`;
+
+    tile.addEventListener('pointerenter', () => {
+      state.hoveredWs = ws;
+      tile.classList.add('is-hovered');
+    });
+    tile.addEventListener('pointerleave', () => {
+      if (state.hoveredWs === ws) state.hoveredWs = null;
+      tile.classList.remove('is-hovered');
+    });
+    tile.querySelector('.ws-l2-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      selectWorkspace(ws);
+      enterL2();
+    });
+    tile.addEventListener('click', e => {
+      if (dragState && dragState.moved) return;
+      if (e.target.closest('.win-card') && e.shiftKey) return;
+      switchToWorkspace(ws);
+    });
+
+    tile.querySelectorAll('.win-card').forEach(cardEl => {
+      cardEl.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        startPointerDrag(e, cardEl);
+      });
+    });
+
+    return tile;
+  }
+
+  function m1SpanPattern(n) {
+    const patterns = {
+      1: [12],
+      2: [7, 5],
+      3: [7, 5, 12],
+      4: [5, 7, 7, 5],
+      5: [7, 5, 4, 4, 4],
+      6: [7, 5, 4, 4, 4, 12],
+      7: [7, 5, 5, 7, 4, 4, 4],
+      8: [7, 5, 4, 4, 4, 5, 7, 12],
+      9: [7, 5, 4, 4, 4, 4, 4, 4, 12]
+    };
+    if (patterns[n]) return patterns[n];
+    return Array.from({ length: n }, () => 4);
+  }
+
+  function renderOverview() {
+    const { m1, m2, all } = orderedOccupied();
+    if (!all.includes(state.selectedWs) && all.length) {
+      state.selectedWs = all[0];
+    }
+    const selIdx = all.indexOf(state.selectedWs);
+    if (selIdx >= 0) state.l1Scrub = selIdx;
+
+    const totalEmpty = 31 - all.length;
+    editionCounts.textContent = `${all.length} OCCUPIED · ${totalEmpty} EMPTY · ${state.windows.length} WINDOWS`;
+    m1Kicker.textContent = `${m1.length} OCCUPIED · VISIBLE WS ${state.visible.monitor1}`;
+    m2Kicker.textContent = `${m2.length} OCCUPIED · VISIBLE WS ${state.visible.monitor2}`;
+
+    m1Spread.className = 'm1-spread ' + (m1.length <= 5 ? `count-${m1.length}` : 'count-many');
+    m1Spread.innerHTML = '';
+    const spans = m1SpanPattern(m1.length);
+    m1.forEach((ws, idx) => {
+      const tile = createWorkspaceTile(ws, windowsIn(ws), 1);
+      tile.style.gridColumn = `span ${spans[idx] || 4}`;
+      m1Spread.appendChild(tile);
+    });
+
+    mbpMiniCards.innerHTML = '';
+    m2.forEach(ws => {
+      const wins = windowsIn(ws);
+      const accent = dominantAccent(wins);
+      const mini = document.createElement('div');
+      mini.className = 'mbp-mini-ws' + (ws === state.visible.monitor2 || ws === state.focusedWs ? ' active' : '');
+      mini.style.setProperty('--ws-accent', accent);
+      mini.innerHTML = `<span class="mini-g">${ws}</span><span class="mini-l">${wins[0]?.app || ''}</span>`;
+      mini.addEventListener('click', () => switchToWorkspace(ws));
+      mbpMiniCards.appendChild(mini);
+    });
+
+    m2Spread.className = 'm2-spread ' + (m2.length > 3 ? 'count-many' : '');
+    m2Spread.innerHTML = '';
+    m2.forEach(ws => {
+      m2Spread.appendChild(createWorkspaceTile(ws, windowsIn(ws), 2));
+    });
+
+    const emptyM1 = RAW_DATA.workspaces.monitor1.filter(ws => windowsIn(ws).length === 0);
+    const emptyM2 = RAW_DATA.workspaces.monitor2.filter(ws => windowsIn(ws).length === 0);
+
+    tickerM1.innerHTML = '<span class="ticker-group-tag">M1</span>';
+    emptyM1.forEach(ws => tickerM1.appendChild(createEmptyPill(ws, 1)));
+
+    tickerM2.innerHTML = '<span class="ticker-group-tag">M2</span>';
+    emptyM2.forEach(ws => tickerM2.appendChild(createEmptyPill(ws, 2)));
+
+    datasetToggle.querySelectorAll('button').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === state.mode);
+    });
+
+    applyZoomTransforms(state.zoomProgress);
+    requestAnimationFrame(() => updateL1Spotlight());
+  }
+
+  function createEmptyPill(ws, mon) {
+    const pill = document.createElement('div');
+    pill.className = 'empty-glyph-pill' + (state.selectedWs === ws ? ' is-selected' : '');
+    pill.dataset.ws = ws;
+    pill.dataset.mon = mon;
+    pill.textContent = ws;
+    pill.title = `Empty workspace ${ws} (Monitor ${mon}) — click to switch or drop a window`;
+    pill.addEventListener('click', () => switchToWorkspace(ws));
+    return pill;
+  }
+
+  /* ================= L2 WORKSPACE DETAIL RENDERING ================= */
+  function renderL2() {
+    const ws = state.selectedWs;
+    const wins = currentL2Windows();
+    const mon = monitorOf(ws);
+    const accent = state.appCycleApp ? appInfo(state.appCycleApp).accent : dominantAccent(wins);
+    const layoutMode = layoutModeFor(ws);
+
+    l2Layer.style.setProperty('--l2-accent', accent);
+    l2BgGlyph.textContent = state.appCycleApp ? appInfo(state.appCycleApp).icon : ws;
+
+    if (state.appCycleApp) {
+      l2Kicker.textContent = `APP CYCLE · ${state.appCycleApp.toUpperCase()} ACROSS ALL WORKSPACES`;
+      l2HeadlineMain.textContent = state.appCycleApp;
+      l2HeadlineSub.textContent = `${wins.length} windows across workspaces · ← → scrub · A exit`;
+    } else {
+      l2Kicker.textContent = `LEVEL 02 · WORKSPACE ${ws} · ${mon === 1 ? 'EXTERNAL DISPLAY (MAIN)' : 'BUILT-IN 14" NOTCH'}`;
+      l2HeadlineMain.textContent = `Workspace ${ws}`;
+      l2HeadlineSub.textContent = whatsHereLine(wins);
+    }
+
+    l2LayoutPill.textContent = layoutMode === 'accordion' ? 'ACCORDION HORIZONTAL' : 'TILES HORIZONTAL';
+    if (state.transferMsg) {
+      l2TransferBanner.style.display = '';
+      l2TransferBanner.textContent = state.transferMsg;
+    } else {
+      l2TransferBanner.style.display = 'none';
+    }
+
+    if (!wins.length) {
+      l2Stage.innerHTML = `<div style="margin:auto;text-align:center;opacity:.6"><div style="font-family:var(--serif);font-size:120px;font-weight:900">${ws}</div><p>No windows in workspace ${ws}</p></div>`;
+      updateL2ActionBar(null);
+      updateL2Spotlight();
+      return;
+    }
+
+    if (!wins.some(w => w.id === state.l2SelectedWinId)) {
+      state.l2SelectedWinId = wins[0].id;
+      state.l2Scrub = 0;
+    } else {
+      state.l2Scrub = wins.findIndex(w => w.id === state.l2SelectedWinId);
+    }
+
+    // Group windows by app (in order of first appearance, floating groups first)
+    const groups = [];
+    const byApp = new Map();
+    wins.forEach(w => {
+      if (!byApp.has(w.app)) {
+        const g = { app: w.app, bundle: w.bundle, floating: w.floating, windows: [] };
+        byApp.set(w.app, g);
+        groups.push(g);
+      }
+      const g = byApp.get(w.app);
+      g.windows.push(w);
+      if (w.floating) g.floating = true;
+    });
+
+    l2Stage.innerHTML = '';
+    let globalIdx = 0;
+    groups.forEach(g => {
+      const info = appInfo(g.app);
+      const grpEl = document.createElement('section');
+      const isTiledGroup = !g.floating;
+      const isAccordion = isTiledGroup && layoutMode === 'accordion';
+      grpEl.className = 'l2-app-group' + (g.floating ? ' is-floating-group' : '') + (isAccordion ? ' is-accordion' : '');
+      grpEl.style.setProperty('--grp-accent', info.accent);
+      grpEl.style.setProperty('--group-grow', String(Math.max(1, g.windows.length)));
+
+      const floatBadge = g.floating
+        ? '<span class="l2-float-chip">FLOATING · ABOVE TILED</span>'
+        : `<span class="l2-tiled-chip">${layoutMode.toUpperCase()}</span>`;
+
+      grpEl.innerHTML = `
+        <div class="l2-group-header">
+          <div class="l2-group-id">
+            <div class="l2-app-icon" style="--grp-accent:${info.accent}">${info.icon}</div>
+            <div style="min-width:0">
+              <div class="l2-app-name">${g.app}</div>
+              <div class="l2-app-bundle">${g.bundle}</div>
+            </div>
+          </div>
+          <div class="l2-group-badges">
+            ${floatBadge}
+            <span class="l2-count-chip">×${g.windows.length}</span>
+          </div>
+        </div>
+        <div class="l2-group-cards"></div>`;
+
+      const cardsRow = grpEl.querySelector('.l2-group-cards');
+      g.windows.forEach(w => {
+        const idx = globalIdx++;
+        const isSel = w.id === state.l2SelectedWinId;
+        const card = document.createElement('div');
+        card.className = 'l2-win-card' +
+          (isSel ? ' is-selected' : '') +
+          (w.fullscreen ? ' is-fullscreen' : '') +
+          (w.joined ? ' is-joined' : '');
+        card.dataset.winId = w.id;
+        card.dataset.l2Idx = String(idx);
+        card.style.setProperty('--win-accent', info.accent);
+        card.style.setProperty('--prox', isSel ? '1' : '0');
+        card.style.setProperty('--size-delta', String(w.sizeDelta || 0));
+
+        const stateBadge = w.floating
+          ? '<span class="l2-badge is-float">FLOATING</span>'
+          : '<span class="l2-badge">TILED</span>';
+        const fullBadge = w.fullscreen ? '<span class="l2-badge is-full">FULLSCREEN</span>' : '';
+        const sizeBadge = w.sizeDelta ? `<span class="l2-badge">${w.sizeDelta > 0 ? '+' : ''}${w.sizeDelta * 50}px</span>` : '';
+        const wsBadge = `<span class="l2-badge is-ws">WS ${w.ws}</span>`;
+
+        card.innerHTML = `
+          <div class="l2-win-chrome">
+            <div class="l2-win-chrome-left">
+              <div class="win-card-dots"><i></i><i></i><i></i></div>
+              <div class="l2-win-title">${w.title}</div>
+            </div>
+            <div class="l2-win-badges">
+              ${wsBadge}${stateBadge}${fullBadge}${sizeBadge}
+            </div>
+          </div>
+          <div class="l2-win-body" style="--ws-accent:${info.accent}">
+            ${buildL2BodyHtml(w, info.accent)}
+          </div>`;
+
+        card.addEventListener('click', e => {
+          e.stopPropagation();
+          if (state.l2SelectedWinId === w.id) {
+            goToSelection();
+          } else {
+            selectL2Window(w.id);
+          }
+        });
+        cardsRow.appendChild(card);
+      });
+
+      l2Stage.appendChild(grpEl);
+    });
+
+    updateL2ActionBar(selectedL2Window());
+    requestAnimationFrame(() => updateL2Spotlight());
+  }
+
+  function updateL2ActionBar(win) {
+    if (!win) {
+      l2InspApp.textContent = 'No window';
+      l2InspSub.textContent = '—';
+      return;
+    }
+    const info = appInfo(win.app);
+    l2InspIcon.textContent = info.icon;
+    l2InspIcon.style.setProperty('--grp-accent', info.accent);
+    l2InspApp.textContent = win.app;
+    const layoutLabel = layoutModeFor(win.ws).toUpperCase();
+    const parts = [
+      win.bundle,
+      win.floating ? 'FLOATING' : 'TILED',
+      layoutLabel,
+      `WS ${win.ws}`
+    ];
+    if (win.fullscreen) parts.push('FULLSCREEN');
+    l2InspSub.textContent = parts.join(' · ');
+
+    l2ActionsGrid.querySelectorAll('.l2-act-btn').forEach(btn => {
+      const act = btn.dataset.act;
+      btn.classList.toggle('is-active',
+        (act === 'layout' && layoutModeFor(state.selectedWs) === 'accordion') ||
+        (act === 'float' && win.floating) ||
+        (act === 'fullscreen' && win.fullscreen) ||
+        (act === 'appcycle' && !!state.appCycleApp) ||
+        (act === 'close' && state.closeConfirmId === win.id)
+      );
+      if (act === 'close') {
+        btn.innerHTML = state.closeConfirmId === win.id
+          ? '<kbd>⌫</kbd> Confirm?'
+          : '<kbd>⌫</kbd> Close';
+      }
+    });
+  }
+
+  function pulseActionBtn(act) {
+    const btn = l2ActionsGrid.querySelector(`.l2-act-btn[data-act="${act}"]`);
+    if (!btn) return;
+    btn.classList.remove('is-triggered');
+    void btn.offsetWidth;
+    btn.classList.add('is-triggered');
+    setTimeout(() => btn.classList.remove('is-triggered'), 420);
+  }
+
+  /* ================= SPOTLIGHT & CONTINUOUS SCRUB ================= */
+  function rectInContainer(el, container) {
+    const r = el.getBoundingClientRect();
+    const c = container.getBoundingClientRect();
+    const sx = c.width / container.offsetWidth || 1;
+    const sy = c.height / container.offsetHeight || 1;
+    return {
+      left: (r.left - c.left) / sx,
+      top: (r.top - c.top) / sy,
+      width: r.width / sx,
+      height: r.height / sy
+    };
+  }
+
+  function interpolateSpotlight(spotEl, els, scrubVal, container, badgeText) {
+    if (!els.length) {
+      spotEl.style.opacity = '0';
+      return;
+    }
+    const max = els.length - 1;
+    const clamped = Math.max(0, Math.min(max, scrubVal));
+    const i0 = Math.floor(clamped);
+    const i1 = Math.min(max, Math.ceil(clamped));
+    const frac = clamped - i0;
+    const r0 = rectInContainer(els[i0], container);
+    const r1 = rectInContainer(els[i1], container);
+    const rubber = scrubVal < 0 ? scrubVal * 70 : (scrubVal > max ? (scrubVal - max) * 70 : 0);
+
+    const left = r0.left + (r1.left - r0.left) * frac + rubber;
+    const top = r0.top + (r1.top - r0.top) * frac;
+    const width = r0.width + (r1.width - r0.width) * frac;
+    const height = r0.height + (r1.height - r0.height) * frac;
+
+    const activeEl = els[Math.round(clamped)];
+    const accent = activeEl?.style.getPropertyValue('--ws-accent') || activeEl?.style.getPropertyValue('--win-accent') || '#f4f1ea';
+    spotEl.style.setProperty('--spot-accent', accent);
+    spotEl.dataset.badge = badgeText;
+    spotEl.style.left = (left - 3) + 'px';
+    spotEl.style.top = (top - 3) + 'px';
+    spotEl.style.width = (width + 6) + 'px';
+    spotEl.style.height = (height + 6) + 'px';
+    spotEl.style.opacity = '1';
+  }
+
+  function updateL1Spotlight() {
+    if (state.zoomProgress < 0.75 || state.zoomProgress > 1.25) {
+      l1Spotlight.style.opacity = '0';
+      return;
+    }
+    const { all } = orderedOccupied();
+    const tiles = all.map(ws => overviewLayer.querySelector(`.ws-tile[data-ws="${ws}"]`)).filter(Boolean);
+    if (!tiles.length) {
+      l1Spotlight.style.opacity = '0';
+      return;
+    }
+    const idx = Math.max(0, Math.min(tiles.length - 1, Math.round(state.l1Scrub)));
+    const ws = all[idx] || state.selectedWs;
+    interpolateSpotlight(l1Spotlight, tiles, state.l1Scrub, overviewLayer, `WS ${ws} · 4F ↑ DETAIL`);
+  }
+
+  function updateL2Spotlight() {
+    if (state.zoomProgress < 1.75) {
+      l2Spotlight.style.opacity = '0';
+      return;
+    }
+    const cards = [...l2Stage.querySelectorAll('.l2-win-card')].sort((a, b) => Number(a.dataset.l2Idx) - Number(b.dataset.l2Idx));
+    if (!cards.length) {
+      l2Spotlight.style.opacity = '0';
+      return;
+    }
+    const idx = Math.max(0, Math.min(cards.length - 1, Math.round(state.l2Scrub)));
+    const w = currentL2Windows()[idx];
+    interpolateSpotlight(l2Spotlight, cards, state.l2Scrub, l2Layer, w ? `${appInfo(w.app).short.toUpperCase()} · ↩ GO` : '');
+  }
+
+  function updateL1ScrubVisuals(val) {
+    const { all } = orderedOccupied();
+    if (!all.length) return;
+    const max = all.length - 1;
+    let effective = val;
+    if (val < 0) effective = val * 0.28;
+    else if (val > max) effective = max + (val - max) * 0.28;
+
+    state.l1Scrub = effective;
+    const nearest = Math.max(0, Math.min(max, Math.round(effective)));
+    const ws = all[nearest];
+
+    if (nearest !== state.lastCrossedL1) {
+      state.lastCrossedL1 = nearest;
+      state.selectedWs = ws;
+      const tile = overviewLayer.querySelector(`.ws-tile[data-ws="${ws}"]`);
+      const glyph = tile?.querySelector('.ws-glyph');
+      if (glyph && !(demoApi && demoApi.k.fast)) {
+        glyph.classList.remove('haptic-bump');
+        void glyph.offsetWidth;
+        glyph.classList.add('haptic-bump');
+      }
+    }
+
+    all.forEach((itemWs, i) => {
+      const tile = overviewLayer.querySelector(`.ws-tile[data-ws="${itemWs}"]`);
+      if (!tile) return;
+      const prox = Math.max(0, 1 - Math.abs(i - effective));
+      tile.style.setProperty('--prox', prox.toFixed(3));
+      const isSel = itemWs === ws;
+      tile.classList.toggle('is-selected', isSel);
+      const metaLeft = tile.querySelector('.ws-meta-left');
+      if (metaLeft) {
+        const existingSel = metaLeft.querySelector('.ws-tag.is-sel');
+        if (isSel && !existingSel) {
+          const span = document.createElement('span');
+          span.className = 'ws-tag is-sel';
+          span.textContent = 'SELECTED';
+          metaLeft.appendChild(span);
+        } else if (!isSel && existingSel) {
+          existingSel.remove();
+        }
+      }
+    });
+
+    overviewLayer.querySelectorAll('.empty-glyph-pill').forEach(p => {
+      p.classList.toggle('is-selected', p.dataset.ws === state.selectedWs);
+    });
+
+    updateL1Spotlight();
+  }
+
+  function updateL2ScrubVisuals(val) {
+    const wins = currentL2Windows();
+    if (!wins.length) return;
+    const max = wins.length - 1;
+    let effective = val;
+    if (val < 0) effective = val * 0.28;
+    else if (val > max) effective = max + (val - max) * 0.28;
+
+    state.l2Scrub = effective;
+    const nearest = Math.max(0, Math.min(max, Math.round(effective)));
+    const win = wins[nearest];
+
+    if (nearest !== state.lastCrossedL2) {
+      state.lastCrossedL2 = nearest;
+      state.l2SelectedWinId = win.id;
+      state.closeConfirmId = null;
+      const card = l2Stage.querySelector(`.l2-win-card[data-win-id="${win.id}"]`);
+      if (card && !(demoApi && demoApi.k.fast)) {
+        card.classList.remove('haptic-bump');
+        void card.offsetWidth;
+        card.classList.add('haptic-bump');
+      }
+    }
+
+    const cards = [...l2Stage.querySelectorAll('.l2-win-card')];
+    cards.forEach(card => {
+      const idx = Number(card.dataset.l2Idx);
+      const prox = Math.max(0, 1 - Math.abs(idx - effective));
+      card.style.setProperty('--prox', prox.toFixed(3));
+      card.classList.toggle('is-selected', card.dataset.winId === win.id);
+    });
+
+    updateL2ActionBar(win);
+    updateL2Spotlight();
+  }
+
+  function snapScrub(isL2) {
+    if (isL2) {
+      const wins = currentL2Windows();
+      const target = Math.max(0, Math.min(wins.length - 1, Math.round(state.l2Scrub)));
+      const from = state.l2Scrub;
+      if (demoApi && demoApi.k.fast || Math.abs(target - from) < 0.002) {
+        stage.classList.remove('is-scrubbing-h');
+        updateL2ScrubVisuals(target);
+        return Promise.resolve();
+      }
+      return tweenVal(from, target, 180, v => updateL2ScrubVisuals(v), () => {
+        stage.classList.remove('is-scrubbing-h');
+        updateL2ScrubVisuals(target);
+      });
+    } else {
+      const { all } = orderedOccupied();
+      const target = Math.max(0, Math.min(all.length - 1, Math.round(state.l1Scrub)));
+      const from = state.l1Scrub;
+      if (demoApi && demoApi.k.fast || Math.abs(target - from) < 0.002) {
+        stage.classList.remove('is-scrubbing-h');
+        updateL1ScrubVisuals(target);
+        return Promise.resolve();
+      }
+      return tweenVal(from, target, 180, v => updateL1ScrubVisuals(v), () => {
+        stage.classList.remove('is-scrubbing-h');
+        updateL1ScrubVisuals(target);
+      });
+    }
+  }
+
+  function tweenVal(from, to, ms, onFrame, onDone) {
+    return new Promise(resolve => {
+      const start = performance.now();
+      function frame(now) {
+        const t = Math.min(1, (now - start) / ms);
+        const eased = 1 - Math.pow(1 - t, 3);
+        onFrame(from + (to - from) * eased);
+        if (t < 1) requestAnimationFrame(frame);
+        else { onDone?.(); resolve(); }
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  async function scrubSwipe(dir, ms = 780) {
+    const isL2 = state.level === 2;
+    const sign = dir === 'right' ? 1 : -1;
+    const startIdx = isL2
+      ? Math.max(0, currentL2Windows().findIndex(w => w.id === state.l2SelectedWinId))
+      : Math.max(0, orderedOccupied().all.indexOf(state.selectedWs));
+    stage.classList.add('is-scrubbing-h');
+    await demoApi.k.swipe(dir, ms, p => {
+      const val = startIdx + sign * p;
+      if (isL2) updateL2ScrubVisuals(val);
+      else updateL1ScrubVisuals(val);
+    });
+    await snapScrub(isL2);
+  }
+
+  /* ================= CONTINUOUS 3-LEVEL ZOOM AXIS ================= */
+  function applyZoomTransforms(z) {
+    state.zoomProgress = z;
+    const vis01 = Math.max(0, Math.min(1, z));
+    const clamp01 = Math.max(0, Math.min(1.12, z));
+
+    desktopLayer.style.transform = `scale(${1 - 0.045 * vis01})`;
+    desktopLayer.style.filter = `brightness(${1 - 0.44 * vis01})`;
+    overviewBackdrop.style.opacity = vis01;
+
+    // L1 visibility (enters 0..1, recedes 1..2)
+    const d = Math.max(0, Math.min(1, z - 1));
+    overviewLayer.style.opacity = Math.min(1, vis01 * 1.15);
+    overviewLayer.classList.toggle('interactive', z > 0.35 && z < 1.5);
+
+    masthead.style.opacity = vis01;
+    masthead.style.transform = `translateY(${(1 - clamp01) * -22}px)`;
+    mastheadLevelPill.textContent = z >= 1.5
+      ? (state.appCycleApp ? `L2 · APP CYCLE` : `L2 · WS ${state.selectedWs}`)
+      : `L1 · OVERVIEW`;
+
+    if (z <= 1) {
+      editorialBody.style.opacity = '';
+      editorialBody.style.transform = '';
+      editorialBody.style.filter = '';
+      emptyTicker.style.opacity = vis01;
+      emptyTicker.style.transform = `translateY(${(1 - clamp01) * 34}px)`;
+    } else {
+      editorialBody.style.opacity = Math.max(0.06, 1 - d * 0.94);
+      editorialBody.style.transform = `scale(${1 - 0.06 * d})`;
+      editorialBody.style.filter = d > 0.02 ? `blur(${(d * 8).toFixed(1)}px)` : '';
+      emptyTicker.style.opacity = Math.max(0, 1 - d * 1.25);
+      emptyTicker.style.transform = `translateY(${d * 28}px)`;
+    }
+
+    const tiles = overviewLayer.querySelectorAll('.ws-tile');
+    tiles.forEach((tile, i) => {
+      if (z >= 1) {
+        tile.style.opacity = '1';
+        tile.style.transform = '';
+        const glyph = tile.querySelector('.ws-glyph');
+        if (glyph) glyph.style.transform = '';
+        tile.querySelectorAll('.win-card').forEach(c => {
+          c.style.opacity = '1';
+          c.style.transform = '';
+        });
+        return;
+      }
+      const delay = Math.min(0.18, i * 0.025);
+      const local = Math.max(0, Math.min(1.08, (clamp01 - delay) / (1 - delay)));
+      const y = (1 - local) * 76;
+      const sc = 0.88 + 0.12 * local;
+      tile.style.opacity = Math.min(1, local * 1.2);
+      tile.style.transform = `translateY(${y}px) scale(${sc})`;
+      const glyph = tile.querySelector('.ws-glyph');
+      if (glyph) {
+        glyph.style.transform = `translateY(${(1 - local) * 36}px) scale(${0.86 + 0.14 * local})`;
+      }
+      tile.querySelectorAll('.win-card').forEach((c, ci) => {
+        const fan = (1 - Math.min(1, local)) * (18 + ci * 14);
+        c.style.opacity = Math.min(1, local * 1.15);
+        if (local < 0.99) {
+          c.style.transform = `translate(${fan}px, ${fan * 0.6}px) rotate(${(ci - 1) * 2 * local}deg)`;
+        } else {
+          c.style.transform = '';
+        }
+      });
+    });
+
+    // L2 Layer (enters 1..2)
+    l2Layer.style.opacity = d;
+    l2Layer.style.transform = `scale(${0.93 + 0.07 * d}) translateY(${(1 - d) * 24}px)`;
+    l2Layer.classList.toggle('interactive', z > 1.35);
+
+    if (z < 0.75 || z > 1.25) l1Spotlight.style.opacity = '0';
+    else updateL1Spotlight();
+
+    if (z < 1.75) l2Spotlight.style.opacity = '0';
+    else updateL2Spotlight();
+
+    syncInteractiveHud();
+  }
+
+  let l2RenderedForWs = null;
+  function setZoomProgress(z, scrubbing = false) {
+    if (scrubbing) stage.classList.add('is-scrubbing');
+    if (z > 1.02 && l2RenderedForWs !== `${state.selectedWs}:${state.appCycleApp || ''}`) {
+      l2RenderedForWs = `${state.selectedWs}:${state.appCycleApp || ''}`;
+      renderL2();
+    }
+    applyZoomTransforms(z);
+  }
+
+  function setOpenProgress(p) {
+    setZoomProgress(p, true);
+  }
+
+  function animateZoom(from, to, ms, overshoot = false) {
+    if (demoApi && demoApi.k.fast) {
+      stage.classList.remove('is-scrubbing');
+      if (to >= 2) renderL2();
+      applyZoomTransforms(to);
+      return Promise.resolve();
+    }
+    return new Promise(resolve => {
+      const start = performance.now();
+      function frame(now) {
+        const t = Math.min(1, (now - start) / ms);
+        let val;
+        if (overshoot && to > from) {
+          const c1 = 1.4, c3 = c1 + 1;
+          const eased = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+          val = from + (to - from) * eased;
+        } else {
+          const eased = 1 - Math.pow(1 - t, 3);
+          val = from + (to - from) * eased;
+        }
+        applyZoomTransforms(val);
+        if (t < 1) requestAnimationFrame(frame);
+        else {
+          stage.classList.remove('is-scrubbing');
+          applyZoomTransforms(to);
+          updateL1Spotlight();
+          updateL2Spotlight();
+          resolve();
+        }
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  async function settleToLevel(targetLevel) {
+    state.level = targetLevel;
+    if (targetLevel === 2) {
+      state.transferMsg = '';
+      renderL2();
+      l2RenderedForWs = `${state.selectedWs}:${state.appCycleApp || ''}`;
+      await animateZoom(state.zoomProgress, 2, 320, true);
+    } else if (targetLevel === 1) {
+      state.appCycleApp = null;
+      state.closeConfirmId = null;
+      l2RenderedForWs = null;
+      await animateZoom(state.zoomProgress, 1, 300, state.zoomProgress < 1);
+    } else {
+      state.appCycleApp = null;
+      state.closeConfirmId = null;
+      l2RenderedForWs = null;
+      await animateZoom(state.zoomProgress, 0, 260, false);
+    }
+  }
+
+  async function settleOpen() { return settleToLevel(1); }
+  async function settleClose() { return settleToLevel(0); }
+  async function cancelToClosed() { return settleToLevel(0); }
+  async function enterL2() { return settleToLevel(2); }
+
+  async function goToSelection() {
+    if (state.level === 2) {
+      const win = selectedL2Window();
+      if (win) {
+        await switchToWorkspace(win.ws, win.id);
+        return;
+      }
+    }
+    await switchToWorkspace(state.selectedWs);
+  }
+
+  async function switchToWorkspace(ws, focusWinId = null) {
+    if (!ws) return;
+    if (state.focusedWs !== ws) state.prevFocusedWs = state.focusedWs;
+    const tile = overviewLayer.querySelector(`.ws-tile[data-ws="${ws}"]`);
+    if (tile) {
+      tile.classList.add('is-switching');
+      setTimeout(() => tile.classList.remove('is-switching'), 320);
+    }
+    if (focusWinId) {
+      // Bring focused window to front in desktop view
+      const idx = state.windows.findIndex(w => w.id === focusWinId);
+      if (idx > 0) {
+        const [w] = state.windows.splice(idx, 1);
+        state.windows.unshift(w);
+      }
+    }
+    state.focusedWs = ws;
+    state.selectedWs = ws;
+    const mon = monitorOf(ws);
+    if (mon === 1) state.visible.monitor1 = ws;
+    else state.visible.monitor2 = ws;
+    renderDesktop();
+    if (!(demoApi && demoApi.k.fast)) await new Promise(r => setTimeout(r, 140));
+    await settleToLevel(0);
+    renderOverview();
+  }
+
+  function selectWorkspace(ws) {
+    const { all } = orderedOccupied();
+    state.selectedWs = ws;
+    const idx = all.indexOf(ws);
+    if (idx >= 0) {
+      updateL1ScrubVisuals(idx);
+    } else {
+      overviewLayer.querySelectorAll('.ws-tile, .empty-glyph-pill').forEach(el => {
+        el.classList.toggle('is-selected', el.dataset.ws === ws);
+      });
+    }
+  }
+
+  function selectL2Window(winId) {
+    const wins = currentL2Windows();
+    const idx = wins.findIndex(w => w.id === winId);
+    if (idx >= 0) updateL2ScrubVisuals(idx);
+  }
+
+  function moveL1Selection(dir) {
+    const { all } = orderedOccupied();
+    if (!all.length) return;
+    let idx = all.indexOf(state.selectedWs);
+    if (idx === -1) idx = 0;
+    else if (dir === 'right' || dir === 'down') idx = (idx + 1) % all.length;
+    else if (dir === 'left' || dir === 'up') idx = (idx - 1 + all.length) % all.length;
+    updateL1ScrubVisuals(idx);
+  }
+
+  function moveL2Selection(dir) {
+    const wins = currentL2Windows();
+    if (!wins.length) return;
+    let idx = wins.findIndex(w => w.id === state.l2SelectedWinId);
+    if (idx === -1) idx = 0;
+    else if (dir === 'right' || dir === 'down') idx = (idx + 1) % wins.length;
+    else if (dir === 'left' || dir === 'up') idx = (idx - 1 + wins.length) % wins.length;
+    updateL2ScrubVisuals(idx);
+  }
+
+  function moveWindowToWorkspace(winId, targetWs, opts = {}) {
+    const win = state.windows.find(w => w.id === winId);
+    if (!win || win.ws === targetWs) return;
+    const fromWs = win.ws;
+    win.ws = targetWs;
+    win.fullscreen = false;
+    if (opts.stayInL2) {
+      const countDest = windowsIn(targetWs).length;
+      state.transferMsg = `Sent ${appInfo(win.app).short} (${win.title}) → WS ${targetWs} (${countDest} ${countDest === 1 ? 'win' : 'wins'})`;
+      // Keep selection on current workspace in L2 if it still has windows
+      if (!windowsIn(state.selectedWs).length && !state.appCycleApp) {
+        state.selectedWs = targetWs;
+      }
+      renderOverview();
+      renderL2();
+    } else {
+      state.selectedWs = targetWs;
+      renderOverview();
+      if (state.level === 2) renderL2();
+    }
+    if (state.focusedWs === targetWs || state.focusedWs === fromWs ||
+        state.visible.monitor1 === targetWs || state.visible.monitor2 === targetWs) {
+      renderDesktop();
+    }
+  }
+
+  /* ================= L2 AERO ACTIONS ================= */
+  function performL2Action(act, extra = {}) {
+    const win = selectedL2Window();
+    if (!win && act !== 'layout') return;
+    pulseActionBtn(act);
+
+    if (act === 'go') {
+      goToSelection();
+      return;
+    }
+    if (act === 'layout') {
+      const ws = state.selectedWs;
+      const cur = layoutModeFor(ws);
+      state.wsLayout[ws] = extra.forceAccordion ? 'accordion' : (cur === 'tiles' ? 'accordion' : 'tiles');
+      state.transferMsg = `Layout → ${state.wsLayout[ws].toUpperCase()}`;
+      renderL2();
+      return;
+    }
+    if (act === 'float') {
+      win.floating = !win.floating;
+      state.transferMsg = `${appInfo(win.app).short} → ${win.floating ? 'FLOATING' : 'TILED'}`;
+      renderL2();
+      return;
+    }
+    if (act === 'fullscreen') {
+      win.fullscreen = !win.fullscreen;
+      state.transferMsg = win.fullscreen ? `Fullscreen ON · ${appInfo(win.app).short}` : `Fullscreen OFF`;
+      renderL2();
+      return;
+    }
+    if (act === 'resize') {
+      const delta = extra.delta ?? 1;
+      win.sizeDelta = Math.max(-2, Math.min(2, (win.sizeDelta || 0) + delta));
+      state.transferMsg = `Resize ${delta > 0 ? '+50' : '-50'} (${win.sizeDelta * 50}px)`;
+      renderL2();
+      return;
+    }
+    if (act === 'move') {
+      const winsInWs = state.windows.filter(w => w.ws === win.ws);
+      if (winsInWs.length > 1) {
+        const curPos = state.windows.indexOf(win);
+        const dir = extra.dir || 'right';
+        const targetSibling = dir === 'left' || dir === 'up'
+          ? winsInWs[Math.max(0, winsInWs.indexOf(win) - 1)]
+          : winsInWs[Math.min(winsInWs.length - 1, winsInWs.indexOf(win) + 1)];
+        if (targetSibling && targetSibling !== win) {
+          const sibPos = state.windows.indexOf(targetSibling);
+          state.windows[curPos] = targetSibling;
+          state.windows[sibPos] = win;
+        }
+      }
+      state.transferMsg = `Moved ${appInfo(win.app).short} ${extra.dir || 'within layout'}`;
+      renderL2();
+      return;
+    }
+    if (act === 'join') {
+      win.joined = !win.joined;
+      state.transferMsg = win.joined ? `Joined ${appInfo(win.app).short} with neighbour` : 'Unjoined';
+      renderL2();
+      return;
+    }
+    if (act === 'send4') {
+      moveWindowToWorkspace(win.id, extra.ws || '4', { stayInL2: true });
+      return;
+    }
+    if (act === 'monitor') {
+      const otherMon = monitorOf(win.ws) === 1 ? 2 : 1;
+      const targetWs = otherMon === 1 ? state.visible.monitor1 : state.visible.monitor2;
+      moveWindowToWorkspace(win.id, targetWs, { stayInL2: true });
+      return;
+    }
+    if (act === 'appcycle') {
+      if (state.appCycleApp) {
+        state.appCycleApp = null;
+        state.transferMsg = '';
+      } else {
+        state.appCycleApp = win.app;
+        const count = state.windows.filter(w => w.app === win.app).length;
+        state.transferMsg = `App cycle: ${win.app} (${count} across all workspaces)`;
+      }
+      l2RenderedForWs = `${state.selectedWs}:${state.appCycleApp || ''}`;
+      renderL2();
+      applyZoomTransforms(state.zoomProgress);
+      return;
+    }
+    if (act === 'backforth') {
+      const target = state.prevFocusedWs || state.visible.monitor1 || '3';
+      switchToWorkspace(target);
+      return;
+    }
+    if (act === 'close') {
+      if (state.closeConfirmId !== win.id) {
+        state.closeConfirmId = win.id;
+        state.transferMsg = 'Press ⌫ again to close window';
+        updateL2ActionBar(win);
+        l2TransferBanner.style.display = '';
+        l2TransferBanner.textContent = state.transferMsg;
+        return;
+      }
+      state.closeConfirmId = null;
+      state.windows = state.windows.filter(w => w.id !== win.id);
+      state.transferMsg = `Closed ${win.title}`;
+      renderOverview();
+      if (!currentL2Windows().length) {
+        settleToLevel(1);
+      } else {
+        renderL2();
+      }
+    }
+  }
+
+  /* ================= DRAG & DROP ================= */
+  function createDragGhost(cardEl) {
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    const title = cardEl.querySelector('.win-card-title')?.textContent || 'Window';
+    ghost.innerHTML = `
+      <div class="win-card-chrome"><div class="win-card-dots"><i></i><i></i><i></i></div><div class="win-card-title">${title}</div></div>
+      <div class="win-card-body">${cardEl.querySelector('.win-card-body')?.innerHTML || ''}</div>`;
+    stage.appendChild(ghost);
+    return ghost;
+  }
+
+  function stageCoordsFromClient(cx, cy) {
+    const r = stage.getBoundingClientRect();
+    const sx = r.width / stage.offsetWidth || 1;
+    const sy = r.height / stage.offsetHeight || 1;
+    return { x: (cx - r.left) / sx, y: (cy - r.top) / sy };
+  }
+
+  function findDropTargetAtStagePoint(x, y) {
+    const r = stage.getBoundingClientRect();
+    const sx = r.width / stage.offsetWidth || 1;
+    const sy = r.height / stage.offsetHeight || 1;
+    const cx = r.left + x * sx;
+    const cy = r.top + y * sy;
+    if (dragState?.ghost) dragState.ghost.style.display = 'none';
+    const el = document.elementFromPoint(cx, cy);
+    if (dragState?.ghost) dragState.ghost.style.display = '';
+    return el?.closest('.ws-tile, .empty-glyph-pill') || null;
+  }
+
+  function clearDropHighlights() {
+    overviewLayer.querySelectorAll('.drop-target').forEach(el => el.classList.remove('drop-target'));
+  }
+
+  function beginDrag(cardEl, startX, startY) {
+    const winId = cardEl.dataset.winId;
+    const ghost = createDragGhost(cardEl);
+    ghost.style.left = startX + 'px';
+    ghost.style.top = startY + 'px';
+    cardEl.classList.add('is-dragging-source');
+    dragState = { winId, cardEl, ghost, startX, startY, moved: false };
+  }
+
+  function updateDrag(x, y) {
+    if (!dragState) return;
+    if (Math.hypot(x - dragState.startX, y - dragState.startY) > 6) dragState.moved = true;
+    dragState.ghost.style.left = x + 'px';
+    dragState.ghost.style.top = y + 'px';
+    clearDropHighlights();
+    const target = findDropTargetAtStagePoint(x, y);
+    if (target && target.dataset.ws !== dragState.cardEl.dataset.ws) {
+      target.classList.add('drop-target');
+    }
+  }
+
+  function finishDrag(targetEl) {
+    if (!dragState) return;
+    const { winId, cardEl, ghost } = dragState;
+    clearDropHighlights();
+    cardEl.classList.remove('is-dragging-source');
+    ghost.remove();
+    const dest = targetEl?.closest?.('.ws-tile, .empty-glyph-pill');
+    const targetWs = dest?.dataset?.ws;
+    dragState = null;
+    if (targetWs) moveWindowToWorkspace(winId, targetWs);
+  }
+
+  function startPointerDrag(e, cardEl) {
+    const p0 = stageCoordsFromClient(e.clientX, e.clientY);
+    let active = false;
+    const onMove = ev => {
+      const p = stageCoordsFromClient(ev.clientX, ev.clientY);
+      if (!active && Math.hypot(p.x - p0.x, p.y - p0.y) > 7) {
+        active = true;
+        beginDrag(cardEl, p.x, p.y);
+      }
+      if (active) updateDrag(p.x, p.y);
+    };
+    const onUp = ev => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (active) {
+        const p = stageCoordsFromClient(ev.clientX, ev.clientY);
+        const dest = findDropTargetAtStagePoint(p.x, p.y);
+        finishDrag(dest);
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  /* ================= USER INPUT & CONTROLS ================= */
+  document.getElementById('menubarTrigger').addEventListener('click', () => {
+    if (state.level === 0) settleToLevel(1); else settleToLevel(0);
+  });
+  document.getElementById('dockOpenBtn').addEventListener('click', () => settleToLevel(1));
+  document.getElementById('closeOverviewBtn').addEventListener('click', () => settleToLevel(0));
+  document.getElementById('l2BackBtn').addEventListener('click', () => settleToLevel(1));
+  document.getElementById('l2GoBtn').addEventListener('click', () => goToSelection());
+
+  l2ActionsGrid.addEventListener('click', e => {
+    const btn = e.target.closest('.l2-act-btn[data-act]');
+    if (!btn) return;
+    performL2Action(btn.dataset.act);
+  });
+
+  document.querySelectorAll('.dock-icon[data-jump]').forEach(icon => {
+    icon.addEventListener('click', () => {
+      state.focusedWs = icon.dataset.jump;
+      state.selectedWs = icon.dataset.jump;
+      renderDesktop();
+    });
+  });
+
+  datasetToggle.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-mode]');
+    if (!btn) return;
+    const mode = btn.dataset.mode;
+    if (mode === state.mode) return;
+    const curLevel = state.level;
+    state = makeInitialState(mode);
+    state.level = curLevel;
+    state.zoomProgress = curLevel;
+    renderDesktop();
+    renderOverview();
+    if (curLevel === 2) renderL2();
+  });
+
+  // Clean up scrubbing flags on real user takeover
+  window.addEventListener('pointerdown', e => {
+    if (e.isTrusted) {
+      stage.classList.remove('is-scrubbing', 'is-scrubbing-h');
+      requestAnimationFrame(syncInteractiveHud);
+    }
+  }, true);
+
+  // Trackpad / wheel horizontal scrub in interactive mode
+  let wheelTimer = null;
+  window.addEventListener('wheel', e => {
+    if (!e.isTrusted || state.level === 0) return;
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 2) {
+      e.preventDefault();
+      stage.classList.add('is-scrubbing-h');
+      const step = e.deltaX / 220;
+      if (state.level === 2) updateL2ScrubVisuals(state.l2Scrub + step);
+      else updateL1ScrubVisuals(state.l1Scrub + step);
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(() => snapScrub(state.level === 2), 110);
+    }
+  }, { passive: false });
+
+  function extractShiftWsKey(e) {
+    if (e.code && /^Digit([1-9])$/.test(e.code)) return e.code.slice(5);
+    if (e.code && /^Key([A-Z])$/.test(e.code)) return e.code.slice(3);
+    const shiftDigits = { '!':'1','@':'2','#':'3','$':'4','%':'5','^':'6','&':'7','*':'8','(':'9' };
+    if (shiftDigits[e.key]) return shiftDigits[e.key];
+    const ch = (e.key || '').toUpperCase();
+    return /^[1-9A-Z]$/.test(ch) ? ch : null;
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.isTrusted) requestAnimationFrame(syncInteractiveHud);
+
+    // Closed state
+    if (state.level === 0 && state.zoomProgress < 0.5) {
+      if (e.key === 'ArrowUp' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); settleToLevel(1); }
+      return;
+    }
+
+    // Escape: L2 -> L1 (or exit app cycle), L1 -> Closed
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (state.level === 2) {
+        if (state.appCycleApp) performL2Action('appcycle');
+        else settleToLevel(1);
+      } else {
+        settleToLevel(0);
+      }
+      return;
+    }
+
+    // Enter: GO at both L1 and L2
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      goToSelection();
+      return;
+    }
+
+    // Tab / Shift+Tab
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      if (state.level === 2 && e.shiftKey) {
+        performL2Action('monitor');
+      } else {
+        const target = state.prevFocusedWs || state.visible.monitor1 || '3';
+        switchToWorkspace(target);
+      }
+      return;
+    }
+
+    // L2 shortcuts
+    if (state.level === 2) {
+      const lower = (e.key || '').toLowerCase();
+      if (e.key === 'ArrowDown' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); settleToLevel(1); return; }
+      if (e.key === 'ArrowLeft' || (!e.shiftKey && !e.ctrlKey && lower === 'h')) { e.preventDefault(); moveL2Selection('left'); return; }
+      if (e.key === 'ArrowRight' || (!e.shiftKey && !e.ctrlKey && lower === 'l')) { e.preventDefault(); moveL2Selection('right'); return; }
+      if (e.key === 'ArrowUp' || (!e.shiftKey && !e.ctrlKey && lower === 'k')) { e.preventDefault(); moveL2Selection('up'); return; }
+      if (e.key === 'ArrowDown' || (!e.shiftKey && !e.ctrlKey && lower === 'j')) { e.preventDefault(); moveL2Selection('down'); return; }
+
+      if (e.key === '/' || e.key === ',') { e.preventDefault(); performL2Action('layout', { forceAccordion: e.key === ',' && layoutModeFor(state.selectedWs) !== 'accordion' }); return; }
+      if (!e.shiftKey && !e.ctrlKey && lower === 'f') { e.preventDefault(); performL2Action('float'); return; }
+      if (e.shiftKey && (lower === 'f' || e.code === 'KeyF')) { e.preventDefault(); performL2Action('fullscreen'); return; }
+      if (e.key === '-' || e.key === '_') { e.preventDefault(); performL2Action('resize', { delta: -1 }); return; }
+      if (e.key === '=' || e.key === '+') { e.preventDefault(); performL2Action('resize', { delta: 1 }); return; }
+      if (!e.shiftKey && !e.ctrlKey && lower === 'a') { e.preventDefault(); performL2Action('appcycle'); return; }
+      if (e.key === 'Backspace') { e.preventDefault(); performL2Action('close'); return; }
+
+      if (e.shiftKey && ['h','j','k','l'].includes(lower)) {
+        e.preventDefault();
+        const dirMap = { h: 'left', j: 'down', k: 'up', l: 'right' };
+        performL2Action('move', { dir: dirMap[lower] });
+        return;
+      }
+      if (e.ctrlKey && ['h','j','k','l'].includes(lower)) {
+        e.preventDefault();
+        const dirMap = { h: 'left', j: 'down', k: 'up', l: 'right' };
+        performL2Action('join', { dir: dirMap[lower] });
+        return;
+      }
+      if (e.shiftKey) {
+        const wsKey = extractShiftWsKey(e);
+        const allWs = [...RAW_DATA.workspaces.monitor1, ...RAW_DATA.workspaces.monitor2];
+        if (wsKey && allWs.includes(wsKey)) {
+          e.preventDefault();
+          performL2Action('send4', { ws: wsKey });
+          return;
+        }
+      }
+      return;
+    }
+
+    // L1 shortcuts
+    const lower = (e.key || '').toLowerCase();
+    if (e.key === 'ArrowUp' && (e.metaKey || e.ctrlKey || e.shiftKey)) {
+      e.preventDefault();
+      settleToLevel(2);
+      return;
+    }
+    if (e.key === 'ArrowLeft' || (!e.shiftKey && !e.ctrlKey && lower === 'h')) { e.preventDefault(); moveL1Selection('left'); return; }
+    if (e.key === 'ArrowRight' || (!e.shiftKey && !e.ctrlKey && lower === 'l')) { e.preventDefault(); moveL1Selection('right'); return; }
+    if (e.key === 'ArrowUp' || (!e.shiftKey && !e.ctrlKey && lower === 'k')) { e.preventDefault(); moveL1Selection('up'); return; }
+    if (e.key === 'ArrowDown' || (!e.shiftKey && !e.ctrlKey && lower === 'j')) { e.preventDefault(); moveL1Selection('down'); return; }
+
+    const ch = (e.key || '').toUpperCase();
+    if (/^[1-9A-Z]$/.test(ch)) {
+      const allWs = [...RAW_DATA.workspaces.monitor1, ...RAW_DATA.workspaces.monitor2];
+      if (allWs.includes(ch)) {
+        e.preventDefault();
+        selectWorkspace(ch);
+      }
+    }
+  });
+
+  function resetAll(mode = 'today') {
+    if (dragState?.ghost) dragState.ghost.remove();
+    dragState = null;
+    l2RenderedForWs = null;
+    stage.classList.remove('is-scrubbing', 'is-scrubbing-h');
+    state = makeInitialState(mode);
+    renderDesktop();
+    renderOverview();
+  }
+
+  resetAll('busy');
+
+  /* ================= DEMOKIT STORYBOARD v2 (9 CHAPTERS, ~48s) ================= */
+  demoApi = DemoKit.create({
+    stage,
+    reset: () => {
+      resetAll('busy');
+    },
+    steps: [
+      {
+        title: 'Desktop',
+        estimate: 2300,
+        caption: 'Working in workspace F on your Mac — T3 Code and iTerm2 are open, overview closed.',
+        run: async k => {
+          k.hud('');
+          await k.wait(1800);
+        }
+      },
+      {
+        title: 'Swipe up',
+        estimate: 2500,
+        caption: 'Four-finger swipe up — giant display glyphs and fanned cards follow your fingers 1:1.',
+        run: async k => {
+          k.hud('← → workspaces · ↑ dig in · tap to go · ↓ close');
+          await k.swipe('up', 950, p => setZoomProgress(p, true));
+          await settleToLevel(1);
+          await k.wait(600);
+        }
+      },
+      {
+        title: 'Scrub workspaces',
+        estimate: 4800,
+        caption: 'Four fingers left/right glides the spotlight glyph-to-glyph — giant numbers scale up under your fingers.',
+        run: async k => {
+          k.hud('← → workspaces · ↑ dig in · tap to go · ↓ close');
+          await scrubSwipe('right', 780);
+          await k.wait(220);
+          await scrubSwipe('right', 780);
+          await k.wait(320);
+          k.caption('Swipe left to glide back onto workspace 2 — finger-following with elastic snap.');
+          await scrubSwipe('left', 820);
+          await k.wait(600);
+        }
+      },
+      {
+        title: 'Dig in',
+        estimate: 4100,
+        caption: 'Four fingers up again on workspace 2 — windows un-stack large, grouped by app, with the action bar.',
+        run: async k => {
+          k.hud('← → windows · / layout · A app cycle · ↓ back');
+          await k.swipe('up', 950, p => setZoomProgress(1 + p, true));
+          await settleToLevel(2);
+          await k.wait(2000);
+        }
+      },
+      {
+        title: 'Scrub windows & act',
+        estimate: 9600,
+        caption: 'Four fingers right scrubs across windows — iTerm2 is badged floating above tiled Cursor.',
+        run: async k => {
+          k.hud('← → windows · / layout · ⇧F fullscreen · A app cycle');
+          await scrubSwipe('right', 760);
+          await k.wait(450);
+          k.caption('Press / to toggle tiles ↔ accordion layout — no focus change until you go.');
+          await k.key('/', { code: 'Slash', after: 1100 });
+          k.caption('Press ⇧F to toggle the fullscreen badge on the selected window.');
+          await k.key('F', { shiftKey: true, code: 'KeyF', after: 1050 });
+          await k.key('F', { shiftKey: true, code: 'KeyF', after: 500 });
+          k.caption('Press A to cycle every iTerm2 window across all workspaces (WS 2 + WS F).');
+          k.hud('App cycle: iTerm2 (3 windows) · ← → switch · A exit');
+          await k.key('a', { code: 'KeyA', after: 1100 });
+          await scrubSwipe('right', 760);
+          await k.wait(850);
+          await k.key('a', { code: 'KeyA', after: 550 });
+        }
+      },
+      {
+        title: 'Send a window',
+        estimate: 4300,
+        caption: 'Press ⇧4 to send the selected iTerm2 window straight to workspace 4 — no focus change.',
+        run: async k => {
+          k.hud('Window sent to WS 4 · ↓ back to L1 · tap to go');
+          await k.key('4', { shiftKey: true, code: 'Digit4', after: 1400 });
+          await k.wait(1500);
+        }
+      },
+      {
+        title: 'Back out',
+        estimate: 3700,
+        caption: 'Four fingers down — back to L1 overview with workspace 2 still selected and workspace 4 updated.',
+        run: async k => {
+          k.hud('← → workspaces · ↑ dig in · tap to go · ↓ close');
+          await k.swipe('down', 850, p => setZoomProgress(2 - p, true));
+          await settleToLevel(1);
+          await k.wait(1500);
+        }
+      },
+      {
+        title: 'Go',
+        estimate: 4200,
+        caption: 'Scrub right to workspace 3, then four-finger tap — overview closes straight into Chrome.',
+        run: async k => {
+          await scrubSwipe('right', 780);
+          k.hud('4F tap → switch to WS 3 (Google Chrome)');
+          await k.wait(450);
+          await k.tap(() => { goToSelection(); });
+          await k.wait(320);
+          k.hud('');
+          await k.wait(900);
+        }
+      },
+      {
+        title: 'Peek & cancel',
+        estimate: 3900,
+        caption: 'Partial four-finger swipe up (~30%) and release — interruptible, springs back closed.',
+        run: async k => {
+          k.hud('Keep swiping ↑ to open · release to cancel');
+          await k.swipe('up', 650, p => setZoomProgress(p, true), 0.3);
+          await k.wait(280);
+          await k.swipe('down', 450, p => setZoomProgress(Math.max(0, 0.3 - p), true), 0.3);
+          await cancelToClosed();
+          k.hud('');
+          await k.wait(800);
+        }
+      }
+    ]
+  });
+})();
+</script>
+</body>
+</html>
